@@ -47,6 +47,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 //? if <1.20.6 {
 /*import com.finndog.moogs_structures.world.structures.terrainadaptation.EnhancedTerrainAdaptation;
@@ -105,21 +106,27 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
             // DFU groups cap at 16 slots, so before 1.21.1 the last fields share one; the JSON stays flat.
             //? if >=1.21.1 {
             LiquidSettings.CODEC.optionalFieldOf("liquid_settings", JigsawStructure.DEFAULT_LIQUID_SETTINGS).forGetter(structure -> structure.liquidSettings),
-            EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE).forGetter(structure -> structure.enhancedTerrainAdaptation),
+            // Shares a slot with protect_from_carvers (DFU groups cap at 16 slots); the JSON stays flat.
+            Codec.mapPair(EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE), GenericJigsawStructure.PROTECT_FROM_CARVERS)
+                    .forGetter(structure -> Pair.of(structure.enhancedTerrainAdaptation, structure.protectFromCarvers)),
             GenericJigsawStructure.MC_VERSIONS.forGetter(structure -> structure.mcVersions)
-    ).apply(instance, (config, startPool, size, yAllowance, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch, useBoundingBoxHack, liquidSettings, enhancedTerrainAdaptation, mcVersions) -> new GenericNetherJigsawStructure(
+    ).apply(instance, (config, startPool, size, yAllowance, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch, useBoundingBoxHack, liquidSettings, adaptation, mcVersions) -> new GenericNetherJigsawStructure(
             config, startPool, size, yAllowance, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch.getFirst(), landSearch.getSecond(), useBoundingBoxHack,
-            liquidSettings, enhancedTerrainAdaptation, mcVersions)));
+            liquidSettings, adaptation.getFirst(), adaptation.getSecond(), mcVersions)));
             //?} else {
             /*Codec.mapPair(StrictOptionalField.of(LiquidSettings.CODEC, "liquid_settings", LiquidSettings.APPLY_WATERLOGGING),
                     Codec.mapPair(EncapsulateBackport.FIELD,
-                            EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE)))
-                    .forGetter(structure -> Pair.of(structure.liquidSettings, Pair.of(structure.encapsulateBackport, structure.enhancedTerrainAdaptation))),
+                            Codec.mapPair(EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE), GenericJigsawStructure.PROTECT_FROM_CARVERS)))
+                    .forGetter(structure -> Pair.of(structure.liquidSettings, Pair.of(structure.encapsulateBackport, Pair.of(structure.enhancedTerrainAdaptation, structure.protectFromCarvers)))),
             GenericJigsawStructure.MC_VERSIONS.forGetter(structure -> structure.mcVersions)
     ).apply(instance, (config, startPool, size, minYAllowed, maxYAllowed, allowedYRangeFromStart, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch, useBoundingBoxHack, liquidEncapsulateAndAdaptation, mcVersions) -> new GenericNetherJigsawStructure(
             config, startPool, size, minYAllowed, maxYAllowed, allowedYRangeFromStart, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch.getFirst(), landSearch.getSecond(), useBoundingBoxHack,
-            liquidEncapsulateAndAdaptation.getFirst(), liquidEncapsulateAndAdaptation.getSecond().getFirst(), liquidEncapsulateAndAdaptation.getSecond().getSecond(), mcVersions)));
+            liquidEncapsulateAndAdaptation.getFirst(), liquidEncapsulateAndAdaptation.getSecond().getFirst(), liquidEncapsulateAndAdaptation.getSecond().getSecond().getFirst(),
+            liquidEncapsulateAndAdaptation.getSecond().getSecond().getSecond(), mcVersions)));
             *///?}
+
+    /** How many rows of rock above each piece of a hanging structure the carvers leave alone. */
+    public static final int HANGING_ROCK_ROWS = 3;
 
     public final Optional<Integer> ledgeOffsetY;
     public final LAND_SEARCH_DIRECTION searchDirection;
@@ -148,6 +155,7 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
                                         /*boolean encapsulateBackport,
                                         *///?}
                                         EnhancedTerrainAdaptation enhancedTerrainAdaptation,
+                                        Optional<Integer> protectFromCarvers,
                                         Optional<VersionResolver.VersionRange> mcVersions) {
         super(config,
             startPool,
@@ -177,6 +185,7 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
             /*encapsulateBackport,
             *///?}
             enhancedTerrainAdaptation,
+            protectFromCarvers,
             mcVersions);
 
         this.ledgeOffsetY = ledgeOffsetY;
@@ -251,9 +260,28 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
         return Optional.of(new GenerationStub(stub.get().position(), Either.right(pieces)));
     }
 
-    /** Whether this structure hangs from a ceiling, so the carvers leave the rock above its pieces (see {@link HangingRockGuard}). */
+    /** Whether this structure hangs from a ceiling. */
     public boolean hangsFromCeiling() {
         return this.searchDirection == LAND_SEARCH_DIRECTION.CEILING;
+    }
+
+    @Override
+    public boolean keepsAnythingFromCarvers() {
+        return this.hangsFromCeiling() || super.keepsAnythingFromCarvers();
+    }
+
+    /**
+     * A hanging structure also keeps the {@value #HANGING_ROCK_ROWS} rows of rock right above each piece, within its
+     * footprint. Its spot is chosen from the terrain before carving, so that it is the same in any chunk order and
+     * {@code /locate} agrees with it; a tunnel cut later through the rock over a piece would leave it hanging under nothing.
+     */
+    @Override
+    public void keptFromCarvers(BoundingBox pieceBox, Consumer<BoundingBox> kept) {
+        super.keptFromCarvers(pieceBox, kept);
+        if (this.hangsFromCeiling()) {
+            kept.accept(new BoundingBox(pieceBox.minX(), pieceBox.maxY() + 1, pieceBox.minZ(),
+                    pieceBox.maxX(), pieceBox.maxY() + HANGING_ROCK_ROWS, pieceBox.maxZ()));
+        }
     }
 
     /**

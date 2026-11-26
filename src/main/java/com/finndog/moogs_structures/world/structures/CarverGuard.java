@@ -21,28 +21,24 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 
 /**
- * The rock right above the pieces of a structure that hangs from a ceiling ({@code "land_search_direction": "CEILING"}),
- * which the world's carvers (Nether caves, Overworld caves and canyons) leave alone. The hanging spot is chosen from the
- * terrain before carving, so that it is the same in any chunk order and {@code /locate} agrees with it; a tunnel cut later
- * through the rock over a piece would leave it hanging under nothing.
+ * The blocks of one chunk that the world's carvers (Nether caves, Overworld caves and canyons) leave alone: the
+ * ground MSL structures keep for themselves ({@link GenericJigsawStructure#keptFromCarvers}). The carvers run after
+ * the terrain and know nothing of structures, so a cave would otherwise cut away the ground a structure was placed
+ * on, or that its terrain adaptation buried it in, and leave its pieces floating.
  *
- * <p>Only the few rows above each piece of such a structure, and only within the piece's footprint, are kept. Every other
- * block carves exactly as before, and a chunk without a hanging structure gets no guard at all. The structures a chunk
- * touches are fixed before carving starts, so the result is still the same in any chunk order.
+ * <p>Every other block carves exactly as before, and a chunk no such structure reaches into gets no guard at all.
+ * The structures a chunk touches are fixed before carving starts, so the result is the same in any chunk order.
  */
-public final class HangingRockGuard {
+public final class CarverGuard {
 
-    /** How many rows above the top of each piece the carvers leave alone. */
-    public static final int ROWS = 3;
-
-    private static final ThreadLocal<HangingRockGuard> CARVING = new ThreadLocal<>();
+    private static final ThreadLocal<CarverGuard> CARVING = new ThreadLocal<>();
 
     private final int chunkX;
     private final int chunkZ;
     /** Six ints per kept box: min x, min z, max x, max z (inside the chunk, 0 to 15), min y, max y. */
     private final int[] boxes;
 
-    private HangingRockGuard(ChunkPos pos, int[] boxes) {
+    private CarverGuard(ChunkPos pos, int[] boxes) {
         //? if <26.1.2 {
         this.chunkX = pos.x;
         this.chunkZ = pos.z;
@@ -53,26 +49,26 @@ public final class HangingRockGuard {
         this.boxes = boxes;
     }
 
-    /** The rock the carvers must leave in chunk {@code pos}, or null when no hanging structure reaches into it. */
+    /** What the carvers must leave in chunk {@code pos}, or null when no structure keeps anything there. */
     @Nullable
-    public static HangingRockGuard of(StructureManager structureManager, ChunkPos pos) {
+    public static CarverGuard of(StructureManager structureManager, ChunkPos pos) {
         //? if <26.3 {
-        List<StructureStart> starts = structureManager.startsForStructure(pos, HangingRockGuard::hangs);
+        List<StructureStart> starts = structureManager.startsForStructure(pos, CarverGuard::guards);
         //?} else {
-        /*List<StructureStart> starts = structureManager.startsForStructure(pos.x(), pos.z(), HangingRockGuard::hangs);
+        /*List<StructureStart> starts = structureManager.startsForStructure(pos.x(), pos.z(), CarverGuard::guards);
         *///?}
         return from(pos, starts);
     }
 
     //? if >=26.3 {
-    /*// The same, read while a chunk is placed (the carving record is gone by then and is worked out again). Start chunks
-    // the region can't reach are skipped rather than loaded; the chunk being placed reaches all of its own.
+    /*// The same, read while a chunk is carved or placed (26.3 hands the carvers no structure manager). Start chunks
+    // the region can't reach are skipped rather than loaded; the chunk being carved reaches all of its own.
     @Nullable
-    public static HangingRockGuard of(WorldGenRegion region, ChunkAccess chunk) {
+    public static CarverGuard of(WorldGenRegion region, ChunkAccess chunk) {
         StructureManager structureManager = region.getLevel().structureManager();
         List<StructureStart> starts = new ArrayList<>();
         for (Map.Entry<Structure, LongSet> entry : chunk.getAllReferences().entrySet()) {
-            if (!hangs(entry.getKey())) {
+            if (!guards(entry.getKey())) {
                 continue;
             }
             for (long reference : entry.getValue()) {
@@ -91,8 +87,9 @@ public final class HangingRockGuard {
     }
     *///?}
 
+    /** What the carvers must leave in chunk {@code pos} for these structure starts, or null when that is nothing. */
     @Nullable
-    private static HangingRockGuard from(ChunkPos pos, List<StructureStart> starts) {
+    public static CarverGuard from(ChunkPos pos, List<StructureStart> starts) {
         if (starts.isEmpty()) {
             return null;
         }
@@ -100,27 +97,31 @@ public final class HangingRockGuard {
         int minZ = pos.getMinBlockZ();
         IntArrayList boxes = new IntArrayList();
         for (StructureStart start : starts) {
+            if (!(start.getStructure() instanceof GenericJigsawStructure structure)) {
+                continue;
+            }
             for (StructurePiece piece : start.getPieces()) {
-                BoundingBox box = piece.getBoundingBox();
-                int x0 = Math.max(box.minX(), minX) - minX;
-                int x1 = Math.min(box.maxX(), minX + 15) - minX;
-                int z0 = Math.max(box.minZ(), minZ) - minZ;
-                int z1 = Math.min(box.maxZ(), minZ + 15) - minZ;
-                if (x0 <= x1 && z0 <= z1) {
-                    boxes.add(x0);
-                    boxes.add(z0);
-                    boxes.add(x1);
-                    boxes.add(z1);
-                    boxes.add(box.maxY() + 1);
-                    boxes.add(box.maxY() + ROWS);
-                }
+                structure.keptFromCarvers(piece.getBoundingBox(), box -> {
+                    int x0 = Math.max(box.minX(), minX) - minX;
+                    int x1 = Math.min(box.maxX(), minX + 15) - minX;
+                    int z0 = Math.max(box.minZ(), minZ) - minZ;
+                    int z1 = Math.min(box.maxZ(), minZ + 15) - minZ;
+                    if (x0 <= x1 && z0 <= z1) {
+                        boxes.add(x0);
+                        boxes.add(z0);
+                        boxes.add(x1);
+                        boxes.add(z1);
+                        boxes.add(box.minY());
+                        boxes.add(box.maxY());
+                    }
+                });
             }
         }
-        return boxes.isEmpty() ? null : new HangingRockGuard(pos, boxes.toIntArray());
+        return boxes.isEmpty() ? null : new CarverGuard(pos, boxes.toIntArray());
     }
 
-    private static boolean hangs(Structure structure) {
-        return structure instanceof GenericNetherJigsawStructure nether && nether.hangsFromCeiling();
+    private static boolean guards(Structure structure) {
+        return structure instanceof GenericJigsawStructure generic && generic.keepsAnythingFromCarvers();
     }
 
     /** Whether the carvers must leave the block at {@code x} and {@code z} inside the chunk (0 to 15) and world height {@code y}. */
@@ -135,7 +136,7 @@ public final class HangingRockGuard {
     }
 
     /** Called round the carving of one chunk, so the carvers can ask {@link #keepsWhileCarving}. */
-    public static void startCarving(@Nullable HangingRockGuard guard) {
+    public static void startCarving(@Nullable CarverGuard guard) {
         CARVING.set(guard);
     }
 
@@ -145,13 +146,13 @@ public final class HangingRockGuard {
 
     /** The guard of the chunk being carved on this thread, or null. */
     @Nullable
-    public static HangingRockGuard carving() {
+    public static CarverGuard carving() {
         return CARVING.get();
     }
 
     /** Whether the chunk at {@code pos} that is being carved on this thread keeps the block at {@code x}, {@code y}, {@code z}. */
     public static boolean keepsWhileCarving(ChunkPos pos, int x, int y, int z) {
-        HangingRockGuard guard = CARVING.get();
+        CarverGuard guard = CARVING.get();
         //? if <26.1.2 {
         return guard != null && guard.chunkX == pos.x && guard.chunkZ == pos.z && guard.keeps(x, y, z);
         //?} else {
@@ -160,12 +161,12 @@ public final class HangingRockGuard {
     }
 
     //? if >=26.3 {
-    /*// output, leaving out the blocks this guard keeps (the carvers hand it x and z inside the chunk).
+    /*// The carvers' output, leaving out the blocks this guard keeps (the carvers hand it x and z inside the chunk).
     public CarverOutput guarding(CarverOutput output) {
         return new CarverOutput() {
             @Override
             public void carve(int x, int y, int z) {
-                if (!HangingRockGuard.this.keeps(x & 15, y, z & 15)) {
+                if (!CarverGuard.this.keeps(x & 15, y, z & 15)) {
                     output.carve(x, y, z);
                 }
             }

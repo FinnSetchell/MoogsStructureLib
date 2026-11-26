@@ -10,6 +10,7 @@ import com.finndog.moogs_structures.utils.GeneralUtils;
 import com.finndog.moogs_structures.utils.VersionResolver;
 import com.finndog.moogs_structures.world.processors.RailRotationProcessor;
 import com.finndog.moogs_structures.world.structures.pieces.PieceLimitedJigsawManager;
+import com.finndog.moogs_structures.world.structures.CarverGuard;
 import com.finndog.moogs_structures.world.structures.GenericJigsawStructure;
 import com.finndog.moogs_structures.world.structures.GenericNetherJigsawStructure;
 import com.finndog.moogs_structures.world.structures.placements.AdvancedRandomSpread;
@@ -101,6 +102,7 @@ import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureCheckResult;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 import net.minecraft.world.level.levelgen.structure.pools.JigsawJunction;
 import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
@@ -203,6 +205,7 @@ public class MslGameTests {
         tests.put("liquid_check_at_start_piece_centre", MslGameTests::liquidCheckAtStartPieceCentre);
         tests.put("nether_structures_stay_under_the_roof", MslGameTests::netherStructuresStayUnderTheRoof);
         tests.put("nether_lowest_corner", MslGameTests::netherLowestCorner);
+        tests.put("carvers_leave_protected_ground", MslGameTests::carversLeaveProtectedGround);
         tests.put("footprint_in_liquid_share", MslGameTests::footprintInLiquidShare);
         tests.put("biome_radius_reads_the_corner_height", MslGameTests::biomeRadiusReadsTheCornerHeight);
         tests.put("disabled_set_skipped_by_searches", MslGameTests::disabledSetSkippedBySearches);
@@ -1258,6 +1261,82 @@ public class MslGameTests {
         refused(helper, Structure.DIRECT_CODEC, netherJson("wide", "\"land_search_direction\":\"FIXED_HEIGHT\",\"start_height\":{\"absolute\":40}" + bury), "needs a land search", wrong);
         refused(helper, Structure.DIRECT_CODEC, netherJson("wide", highest + ",\"burying_type\":\"SIDEWAYS\""), "", wrong);
         finish(helper, wrong);
+    }
+
+    /**
+     * protect_from_carvers: the carvers leave each piece's box and that many rows under it alone, within the piece's
+     * footprint, and cut everything else as before. Here a 5x3x5 piece is set on the ground at y 60 with 6 rows kept, so
+     * its columns are kept from y 54 to its top at 62 and not a row more either way, nor one column beside it. A structure
+     * without the field keeps nothing, so its chunks get no guard. Both MSL types take it, from 0 to 64 rows.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void carversLeaveProtectedGround(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        buildPiece(helper, ROOF + "guarded", new Vec3i(5, 3, 5));
+        ChunkGenerator flat = netherTerrain(helper, (x, y, z) -> y <= 60 || y >= 118);
+        String land = "\"land_search_direction\":\"HIGHEST_LAND\",\"start_height\":{\"absolute\":0}";
+        ChunkPos chunk = new ChunkPos(100, 100);
+
+        StructureStart kept = laidOutStart(helper, flat, netherJson("guarded", land + ",\"protect_from_carvers\":6"), chunk, wrong);
+        StructureStart plain = laidOutStart(helper, flat, netherJson("guarded", land), chunk, wrong);
+        if (kept != null && plain != null) {
+            BoundingBox box = kept.getPieces().get(0).getBoundingBox();
+            if (box.minY() != 60 || box.maxY() != 62) {
+                wrong.add("the piece stands from y " + box.minY() + " to " + box.maxY() + ", not 60 to 62");
+            }
+            // The chunk holding the piece's north-west corner, and that corner inside it.
+            ChunkPos corner = new ChunkPos(box.minX() >> 4, box.minZ() >> 4);
+            int x = box.minX() & 15;
+            int z = box.minZ() & 15;
+            CarverGuard guard = CarverGuard.from(corner, List.of(kept));
+            if (guard == null) {
+                wrong.add("no guard for the chunk under a protected piece");
+            } else {
+                expectKept(guard, x, box.maxY(), z, true, "the piece's top row", wrong);
+                expectKept(guard, x, box.minY(), z, true, "the piece's bottom row", wrong);
+                expectKept(guard, x, box.minY() - 6, z, true, "6 rows under the piece", wrong);
+                expectKept(guard, x, box.minY() - 7, z, false, "7 rows under the piece", wrong);
+                expectKept(guard, x, box.maxY() + 1, z, false, "the row over the piece", wrong);
+                if (x > 0) {
+                    expectKept(guard, x - 1, box.minY(), z, false, "the column west of the piece", wrong);
+                }
+                if (z > 0) {
+                    expectKept(guard, x, box.minY(), z - 1, false, "the column north of the piece", wrong);
+                }
+            }
+            if (CarverGuard.from(corner, List.of(plain)) != null) {
+                wrong.add("a guard for a structure without protect_from_carvers");
+            }
+        }
+        if (!((GenericJigsawStructure) decode(helper, generic("\"protect_from_carvers\":0"))).keepsAnythingFromCarvers()) {
+            wrong.add("the overworld type with protect_from_carvers 0 keeps nothing");
+        }
+        if (((GenericJigsawStructure) decode(helper, generic(""))).keepsAnythingFromCarvers()) {
+            wrong.add("the overworld type without protect_from_carvers keeps something");
+        }
+        refused(helper, Structure.DIRECT_CODEC, netherJson("guarded", land + ",\"protect_from_carvers\":-1"), "", wrong);
+        refused(helper, Structure.DIRECT_CODEC, netherJson("guarded", land + ",\"protect_from_carvers\":65"), "", wrong);
+        refused(helper, Structure.DIRECT_CODEC, generic("\"protect_from_carvers\":\"deep\""), "", wrong);
+        finish(helper, wrong);
+    }
+
+    /** The start this structure lays out at {@code chunk}, or null (and a line in {@code wrong}) when it doesn't spawn. */
+    private static StructureStart laidOutStart(GameTestHelper helper, ChunkGenerator terrain, String json, ChunkPos chunk, List<String> wrong) {
+        Structure structure = decode(helper, json);
+        Optional<Structure.GenerationStub> stub = structure.findValidGenerationPoint(context(helper, terrain, chunk));
+        if (stub.isEmpty()) {
+            wrong.add("didn't spawn: " + json);
+            return null;
+        }
+        return new StructureStart(structure, chunk, 0, stub.get().getPiecesBuilder().build());
+    }
+
+    private static void expectKept(CarverGuard guard, int x, int y, int z, boolean want, String what, List<String> wrong) {
+        if (guard.keeps(x, y, z) != want) {
+            wrong.add(what + (want ? " is carved" : " is kept from the carvers"));
+        }
     }
 
     private static final String ROOF = "gametest/roof/";

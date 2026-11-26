@@ -74,6 +74,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.Consumer;
 
 public class GenericJigsawStructure extends Structure implements EnhancedTerrainAdaptationStructure {
 
@@ -85,6 +86,12 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
      */
     public static final MapCodec<Optional<VersionResolver.VersionRange>> MC_VERSIONS = StrictOptionalField.of(
             Codec.STRING.comapFlatMap(VersionResolver::parseRange, VersionResolver.VersionRange::toString), "mc_versions");
+
+    /**
+     * {@code protect_from_carvers}: how many rows under each piece the world's carvers leave alone, with the piece's own
+     * box, within its footprint; absent means the carvers cut as they always do. Declared before CODEC, which reads it.
+     */
+    public static final MapCodec<Optional<Integer>> PROTECT_FROM_CARVERS = StrictOptionalField.of(Codec.intRange(0, 64), "protect_from_carvers");
 
     private static final HolderSet<Biome> NO_BIOMES = HolderSet.direct(List.of());
 
@@ -125,23 +132,25 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
             //? if >=1.21.1 {
             Codec.BOOL.fieldOf("use_bounding_box_hack").orElse(false).forGetter(structure -> structure.useBoundingBoxHack),
             LiquidSettings.CODEC.optionalFieldOf("liquid_settings", JigsawStructure.DEFAULT_LIQUID_SETTINGS).forGetter(structure -> structure.liquidSettings),
-            EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE).forGetter(structure -> structure.enhancedTerrainAdaptation)
-    ).apply(instance, (config, startPoolAndVersions, size, yAllowance, startHeight, projectStartToHeightmap, liquid, terrainHeightCheckRadius, allowedTerrainHeightRange, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, buryingType, useBoundingBoxHack, liquidSettings, enhancedTerrainAdaptation) -> new GenericJigsawStructure(
+            // Shares a slot with protect_from_carvers (DFU groups cap at 16 slots); the JSON stays flat.
+            Codec.mapPair(EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE), PROTECT_FROM_CARVERS)
+                    .forGetter(structure -> Pair.of(structure.enhancedTerrainAdaptation, structure.protectFromCarvers))
+    ).apply(instance, (config, startPoolAndVersions, size, yAllowance, startHeight, projectStartToHeightmap, liquid, terrainHeightCheckRadius, allowedTerrainHeightRange, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, buryingType, useBoundingBoxHack, liquidSettings, adaptation) -> new GenericJigsawStructure(
             config, startPoolAndVersions.getFirst(), size, yAllowance, startHeight, projectStartToHeightmap, liquid.getFirst(), liquid.getSecond().getFirst(), liquid.getSecond().getSecond(),
             terrainHeightCheckRadius, allowedTerrainHeightRange, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, buryingType,
-            useBoundingBoxHack, liquidSettings, enhancedTerrainAdaptation, startPoolAndVersions.getSecond())));
+            useBoundingBoxHack, liquidSettings, adaptation.getFirst(), adaptation.getSecond(), startPoolAndVersions.getSecond())));
             //?} else {
             /*Codec.mapPair(Codec.BOOL.fieldOf("use_bounding_box_hack").orElse(false),
                     Codec.mapPair(StrictOptionalField.of(LiquidSettings.CODEC, "liquid_settings", LiquidSettings.APPLY_WATERLOGGING),
                             Codec.mapPair(EncapsulateBackport.FIELD,
-                                    EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE))))
-                    .forGetter(structure -> Pair.of(structure.useBoundingBoxHack, Pair.of(structure.liquidSettings, Pair.of(structure.encapsulateBackport, structure.enhancedTerrainAdaptation))))
+                                    Codec.mapPair(EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE), PROTECT_FROM_CARVERS))))
+                    .forGetter(structure -> Pair.of(structure.useBoundingBoxHack, Pair.of(structure.liquidSettings, Pair.of(structure.encapsulateBackport, Pair.of(structure.enhancedTerrainAdaptation, structure.protectFromCarvers)))))
     ).apply(instance, (config, startPoolAndVersions, size, minYAllowed, maxYAllowed, allowedYRangeFromStart, startHeight, projectStartToHeightmap, liquid, terrainHeightCheckRadius, allowedTerrainHeightRange, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, buryingType, hackLiquidEncapsulateAndAdaptation) -> new GenericJigsawStructure(
             config, startPoolAndVersions.getFirst(), size, minYAllowed, maxYAllowed, allowedYRangeFromStart, startHeight, projectStartToHeightmap, liquid.getFirst(), liquid.getSecond().getFirst(), liquid.getSecond().getSecond(),
             terrainHeightCheckRadius, allowedTerrainHeightRange, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, buryingType,
             hackLiquidEncapsulateAndAdaptation.getFirst(), hackLiquidEncapsulateAndAdaptation.getSecond().getFirst(),
-            hackLiquidEncapsulateAndAdaptation.getSecond().getSecond().getFirst(), hackLiquidEncapsulateAndAdaptation.getSecond().getSecond().getSecond(),
-            startPoolAndVersions.getSecond())));
+            hackLiquidEncapsulateAndAdaptation.getSecond().getSecond().getFirst(), hackLiquidEncapsulateAndAdaptation.getSecond().getSecond().getSecond().getFirst(),
+            hackLiquidEncapsulateAndAdaptation.getSecond().getSecond().getSecond().getSecond(), startPoolAndVersions.getSecond())));
             *///?}
 
     public final Holder<StructureTemplatePool> startPool;
@@ -171,6 +180,7 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
     public final boolean encapsulateBackport;
     *///?}
     public final EnhancedTerrainAdaptation enhancedTerrainAdaptation;
+    public final Optional<Integer> protectFromCarvers;
     public final Optional<VersionResolver.VersionRange> mcVersions;
     private final boolean generatesOnThisVersion;
 
@@ -202,10 +212,12 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
                                   /*boolean encapsulateBackport,
                                   *///?}
                                   EnhancedTerrainAdaptation enhancedTerrainAdaptation,
+                                  Optional<Integer> protectFromCarvers,
                                   Optional<VersionResolver.VersionRange> mcVersions)
     {
         super(config);
         this.enhancedTerrainAdaptation = enhancedTerrainAdaptation;
+        this.protectFromCarvers = protectFromCarvers;
         this.mcVersions = mcVersions;
         this.generatesOnThisVersion = mcVersions.isEmpty() || mcVersions.get().contains(VersionResolver.getCurrentVersion());
         this.startPool = startPool;
@@ -251,6 +263,21 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
     @Override
     public EnhancedTerrainAdaptation getEnhancedTerrainAdaptation() {
         return this.enhancedTerrainAdaptation;
+    }
+
+    /** Whether {@link #keptFromCarvers} keeps anything, so the carvers have to look at this structure's starts. */
+    public boolean keepsAnythingFromCarvers() {
+        return this.protectFromCarvers.isPresent();
+    }
+
+    /**
+     * The blocks round one of this structure's pieces that the world's carvers leave alone ({@link CarverGuard}). With
+     * {@code protect_from_carvers}, the piece's own box and that many rows under it, within its footprint: the ground the
+     * piece stands on and what its terrain adaptation buried it in, so no cave leaves it floating.
+     */
+    public void keptFromCarvers(BoundingBox pieceBox, Consumer<BoundingBox> kept) {
+        this.protectFromCarvers.ifPresent(rows -> kept.accept(new BoundingBox(
+                pieceBox.minX(), pieceBox.minY() - rows, pieceBox.minZ(), pieceBox.maxX(), pieceBox.maxY(), pieceBox.maxZ())));
     }
 
     /** False on a Minecraft version outside the structure's {@code mc_versions}. */
