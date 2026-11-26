@@ -104,20 +104,23 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
             // DFU groups cap at 16 slots, so before 1.21.1 the last fields share one; the JSON stays flat.
             //? if >=1.21.1 {
             LiquidSettings.CODEC.optionalFieldOf("liquid_settings", JigsawStructure.DEFAULT_LIQUID_SETTINGS).forGetter(structure -> structure.liquidSettings),
-            EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE).forGetter(structure -> structure.enhancedTerrainAdaptation),
+            // Shares a slot with protect_from_carvers (DFU groups cap at 16 slots); the JSON stays flat.
+            Codec.mapPair(EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE), GenericJigsawStructure.PROTECT_FROM_CARVERS)
+                    .forGetter(structure -> Pair.of(structure.enhancedTerrainAdaptation, structure.protectFromCarvers)),
             GenericJigsawStructure.MC_VERSIONS.forGetter(structure -> structure.mcVersions)
-    ).apply(instance, (config, startPool, size, yAllowance, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch, useBoundingBoxHack, liquidSettings, enhancedTerrainAdaptation, mcVersions) -> new GenericNetherJigsawStructure(
+    ).apply(instance, (config, startPool, size, yAllowance, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch, useBoundingBoxHack, liquidSettings, adaptation, mcVersions) -> new GenericNetherJigsawStructure(
             config, startPool, size, yAllowance, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch.getFirst(), landSearch.getSecond(), useBoundingBoxHack,
-            liquidSettings, enhancedTerrainAdaptation, mcVersions)));
+            liquidSettings, adaptation.getFirst(), adaptation.getSecond(), mcVersions)));
             //?} else {
             /*Codec.mapPair(StrictOptionalField.of(LiquidSettings.CODEC, "liquid_settings", LiquidSettings.APPLY_WATERLOGGING),
                     Codec.mapPair(EncapsulateBackport.FIELD,
-                            EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE)))
-                    .forGetter(structure -> Pair.of(structure.liquidSettings, Pair.of(structure.encapsulateBackport, structure.enhancedTerrainAdaptation))),
+                            Codec.mapPair(EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE), GenericJigsawStructure.PROTECT_FROM_CARVERS)))
+                    .forGetter(structure -> Pair.of(structure.liquidSettings, Pair.of(structure.encapsulateBackport, Pair.of(structure.enhancedTerrainAdaptation, structure.protectFromCarvers)))),
             GenericJigsawStructure.MC_VERSIONS.forGetter(structure -> structure.mcVersions)
     ).apply(instance, (config, startPool, size, minYAllowed, maxYAllowed, allowedYRangeFromStart, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch, useBoundingBoxHack, liquidEncapsulateAndAdaptation, mcVersions) -> new GenericNetherJigsawStructure(
             config, startPool, size, minYAllowed, maxYAllowed, allowedYRangeFromStart, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch.getFirst(), landSearch.getSecond(), useBoundingBoxHack,
-            liquidEncapsulateAndAdaptation.getFirst(), liquidEncapsulateAndAdaptation.getSecond().getFirst(), liquidEncapsulateAndAdaptation.getSecond().getSecond(), mcVersions)));
+            liquidEncapsulateAndAdaptation.getFirst(), liquidEncapsulateAndAdaptation.getSecond().getFirst(), liquidEncapsulateAndAdaptation.getSecond().getSecond().getFirst(),
+            liquidEncapsulateAndAdaptation.getSecond().getSecond().getSecond(), mcVersions)));
             *///?}
 
     public final Optional<Integer> ledgeOffsetY;
@@ -147,6 +150,7 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
                                         /*boolean encapsulateBackport,
                                         *///?}
                                         EnhancedTerrainAdaptation enhancedTerrainAdaptation,
+                                        Optional<Integer> protectFromCarvers,
                                         Optional<VersionResolver.VersionRange> mcVersions) {
         super(config,
             startPool,
@@ -176,6 +180,7 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
             /*encapsulateBackport,
             *///?}
             enhancedTerrainAdaptation,
+            protectFromCarvers,
             mcVersions);
 
         this.ledgeOffsetY = ledgeOffsetY;

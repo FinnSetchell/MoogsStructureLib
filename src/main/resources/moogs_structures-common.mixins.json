@@ -11,6 +11,7 @@
         "resources.TagEntryAccessor",
         "resources.TagLoaderMixin",
         "structures.AbstractVillagerAccessor",
+        "structures.CarverGuardMixin",
         "structures.ChunkGeneratorMixin",
         "structures.DisableVanillaStructureMixin",
         "structures.JigsawReplacementProcessorMixin",
@@ -30,6 +31,7 @@
         "structures.StructureTemplateRailRotationMixin",
         "structures.StructureTemplateManagerAccessor",
         "structures.TemplateAccessor",
+        "structures.WorldCarverGuardMixin",
         "terrainadaptation.BeardifierAccessor",
         "terrainadaptation.BeardifierMixin",
         "terrainadaptation.StructureManagerAccessor"
