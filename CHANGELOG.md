@@ -50,6 +50,7 @@
 - Armour stands and mobs in turned parts of structures now face the right way with Fabric, instead of the opposite way
 - Tall Nether structures no longer break through the bedrock roof
 - Structures that carve out the ground around them no longer leave holes in the Nether's bedrock roof
+- Worlds can be created and opened again on Minecraft 26.3 alongside mods that still ship older loot tables, such as Alloyed
 
 ---
 
