@@ -45,6 +45,8 @@ import com.finndog.moogs_structures.world.structures.terrainadaptation.Adaptatio
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 
@@ -107,6 +109,7 @@ public class MoogsStructuresCommon {
             if (placement instanceof AdvancedRandomSpread ars) {
                 ars.setOwningSetId(id);
                 ars.setNoStructureOnThisVersion(noStructureOnThisVersion(entry.getValue()));
+                ars.setStructureIds(structureIds(entry.getValue()));
                 warnIfReplacementMissing(id, ars);
             } else if (placement instanceof ConditionalConcentricRings ccr) {
                 ccr.setOwningSetId(id);
@@ -122,6 +125,26 @@ public class MoogsStructuresCommon {
     private static boolean noStructureOnThisVersion(StructureSet set) {
         return !set.structures().isEmpty() && set.structures().stream()
                 .allMatch(entry -> entry.structure().value() instanceof GenericJigsawStructure structure && !structure.generatesOnThisVersion());
+    }
+
+    /**
+     * The ids of a set's structures, for the placement to tell when a replacement preset that is on covers all of
+     * them. None when a structure has no id (defined inline), as no preset can replace that one.
+     */
+    private static List<ResourceLocation> structureIds(StructureSet set) {
+        List<ResourceLocation> ids = new ArrayList<>();
+        for (StructureSet.StructureSelectionEntry entry : set.structures()) {
+            var key = entry.structure().unwrapKey();
+            if (key.isEmpty()) {
+                return List.of();
+            }
+            //? if <1.21.11 {
+            ids.add(key.get().location());
+            //?} else {
+            /*ids.add(key.get().identifier());
+            *///?}
+        }
+        return ids;
     }
 
     /** A set that generates by its replacement's state when no installed mod declares that replacement. */

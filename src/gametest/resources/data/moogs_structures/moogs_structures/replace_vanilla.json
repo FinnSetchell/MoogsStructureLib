@@ -11,6 +11,18 @@
           "vanilla_structure": "moogs_structures:msl_test_no_such_structure"
         }
       ]
+    },
+    {
+      "id": "msl_test_replacing_preset",
+      "name": "MSL Test Replacing Preset",
+      "description": "Only in MSL's game tests: replaces a test structure that no biome generates, so the set holding it starts nothing while this is on.",
+      "default_enabled": false,
+      "replacements": [
+        {
+          "vanilla_key": "msl_test_replaced",
+          "vanilla_structure": "moogs_structures:msl_test_replaced"
+        }
+      ]
     }
   ]
 }

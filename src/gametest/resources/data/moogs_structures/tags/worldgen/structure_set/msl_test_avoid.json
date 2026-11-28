@@ -1,0 +1,10 @@
+{
+  "values": [
+    "moogs_structures:msl_test_avoided_a",
+    "moogs_structures:msl_test_avoided_b",
+    {
+      "id": "msl_test_missing:fortress",
+      "required": false
+    }
+  ]
+}
