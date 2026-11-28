@@ -265,19 +265,26 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
         return this.enhancedTerrainAdaptation;
     }
 
-    /** Whether {@link #keptFromCarvers} keeps anything, so the carvers have to look at this structure's starts. */
+    /** Whether the carvers have to leave anything of this structure alone, so they have to look at its starts. */
     public boolean keepsAnythingFromCarvers() {
         return this.protectFromCarvers.isPresent();
     }
 
     /**
-     * The blocks round one of this structure's pieces that the world's carvers leave alone ({@link CarverGuard}). With
-     * {@code protect_from_carvers}, the piece's own box and that many rows under it, within its footprint: the ground the
-     * piece stands on and what its terrain adaptation buried it in, so no cave leaves it floating.
+     * How many rows under each of this structure's pieces the world's carvers leave alone ({@link CarverGuard}), or -1
+     * when they leave nothing. The guard keeps the ground round the piece and a rounded plug under it that narrows with
+     * depth to at most this many rows: the ground the piece stands on and what its terrain adaptation buried it in, so
+     * no cave leaves it floating.
+     */
+    public int rowsKeptFromCarvers() {
+        return this.protectFromCarvers.orElse(-1);
+    }
+
+    /**
+     * Any further blocks round one of this structure's pieces that the carvers leave alone exactly as given, besides the
+     * shaped ground of {@link #rowsKeptFromCarvers}. None here; structure types that need more add them.
      */
     public void keptFromCarvers(BoundingBox pieceBox, Consumer<BoundingBox> kept) {
-        this.protectFromCarvers.ifPresent(rows -> kept.accept(new BoundingBox(
-                pieceBox.minX(), pieceBox.minY() - rows, pieceBox.minZ(), pieceBox.maxX(), pieceBox.maxY(), pieceBox.maxZ())));
     }
 
     /** False on a Minecraft version outside the structure's {@code mc_versions}. */

@@ -1265,10 +1265,12 @@ public class MslGameTests {
     }
 
     /**
-     * protect_from_carvers: the carvers leave each piece's box and that many rows under it alone, within the piece's
-     * footprint, and cut everything else as before. Here a 5x3x5 piece is set on the ground at y 60 with 6 rows kept, so
-     * its columns are kept from y 54 to its top at 62 and not a row more either way, nor one column beside it. A structure
-     * without the field keeps nothing, so its chunks get no guard. Both MSL types take it, from 0 to 64 rows.
+     * protect_from_carvers: the carvers leave each piece's box alone, with a skirt round its bottom and a plug under it
+     * that narrows with depth to at most that many rows, and cut everything else as before. Here a 5x3x5 piece is set on
+     * the ground at y 60 with 6 rows kept: its whole footprint is kept up to its top at 62 and not a row over, the column
+     * beside its bottom corner is kept (the skirt), its middle is kept a row under it but not 7 rows under, its corner is
+     * not kept 6 rows under (the plug narrows), and nothing 6 columns out. A structure without the field keeps nothing,
+     * so its chunks get no guard. Both MSL types take it, from 0 to 64 rows.
      */
     //? if <1.21.5 {
     @GameTest(templateNamespace = "moogs_structures", template = ARENA)
@@ -1287,27 +1289,21 @@ public class MslGameTests {
             if (box.minY() != 60 || box.maxY() != 62) {
                 wrong.add("the piece stands from y " + box.minY() + " to " + box.maxY() + ", not 60 to 62");
             }
-            // The chunk holding the piece's north-west corner, and that corner inside it.
-            ChunkPos corner = new ChunkPos(box.minX() >> 4, box.minZ() >> 4);
-            int x = box.minX() & 15;
-            int z = box.minZ() & 15;
-            CarverGuard guard = CarverGuard.from(corner, List.of(kept));
-            if (guard == null) {
+            // Each block asked of the guard of the chunk it is in.
+            int mx = box.minX() + 2;
+            int mz = box.minZ() + 2;
+            expectKept(kept, box.minX(), box.maxY(), box.minZ(), true, "the piece's top corner", wrong);
+            expectKept(kept, box.minX(), box.minY(), box.minZ(), true, "the piece's bottom corner", wrong);
+            expectKept(kept, box.minX() - 1, box.minY(), box.minZ(), true, "the column west of the piece's bottom corner", wrong);
+            expectKept(kept, mx, box.minY() - 1, mz, true, "a row under the piece's middle", wrong);
+            expectKept(kept, mx, box.minY() - 7, mz, false, "7 rows under the piece's middle", wrong);
+            expectKept(kept, box.minX(), box.minY() - 6, box.minZ(), false, "6 rows under the piece's corner", wrong);
+            expectKept(kept, mx, box.maxY() + 1, mz, false, "the row over the piece", wrong);
+            expectKept(kept, box.minX() - 6, box.minY(), mz, false, "6 columns west of the piece", wrong);
+            if (CarverGuard.from(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), List.of(kept)) == null) {
                 wrong.add("no guard for the chunk under a protected piece");
-            } else {
-                expectKept(guard, x, box.maxY(), z, true, "the piece's top row", wrong);
-                expectKept(guard, x, box.minY(), z, true, "the piece's bottom row", wrong);
-                expectKept(guard, x, box.minY() - 6, z, true, "6 rows under the piece", wrong);
-                expectKept(guard, x, box.minY() - 7, z, false, "7 rows under the piece", wrong);
-                expectKept(guard, x, box.maxY() + 1, z, false, "the row over the piece", wrong);
-                if (x > 0) {
-                    expectKept(guard, x - 1, box.minY(), z, false, "the column west of the piece", wrong);
-                }
-                if (z > 0) {
-                    expectKept(guard, x, box.minY(), z - 1, false, "the column north of the piece", wrong);
-                }
             }
-            if (CarverGuard.from(corner, List.of(plain)) != null) {
+            if (CarverGuard.from(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), List.of(plain)) != null) {
                 wrong.add("a guard for a structure without protect_from_carvers");
             }
         }
@@ -1334,8 +1330,9 @@ public class MslGameTests {
         return new StructureStart(structure, chunk, 0, stub.get().getPiecesBuilder().build());
     }
 
-    private static void expectKept(CarverGuard guard, int x, int y, int z, boolean want, String what, List<String> wrong) {
-        if (guard.keeps(x, y, z) != want) {
+    private static void expectKept(StructureStart start, int x, int y, int z, boolean want, String what, List<String> wrong) {
+        CarverGuard guard = CarverGuard.from(new ChunkPos(x >> 4, z >> 4), List.of(start));
+        if ((guard != null && guard.keeps(x & 15, y, z & 15)) != want) {
             wrong.add(what + (want ? " is carved" : " is kept from the carvers"));
         }
     }
