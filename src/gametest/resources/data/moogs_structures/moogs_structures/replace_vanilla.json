@@ -19,12 +19,16 @@
     {
       "id": "msl_test_replacing_preset",
       "name": "MSL Test Replacing Preset",
-      "description": "Only in MSL's game tests: replaces a test structure that no biome generates, so the set holding it starts nothing while this is on. Its stand-in is one the manifest turns off, so nothing may lead to it.",
+      "description": "Only in MSL's game tests: replaces a test structure that no biome generates, so the set holding it starts nothing while this is on. Its second replacement's stand-in is one the manifest turns off, so that replacement does nothing.",
       "default_enabled": false,
       "replacements": [
         {
           "vanilla_key": "msl_test_replaced",
-          "vanilla_structure": "moogs_structures:msl_test_replaced",
+          "vanilla_structure": "moogs_structures:msl_test_replaced"
+        },
+        {
+          "vanilla_key": "msl_test_kept",
+          "vanilla_structure": "moogs_structures:msl_test_kept",
           "replacement_structure": "moogs_structures:msl_test_disabled"
         }
       ]

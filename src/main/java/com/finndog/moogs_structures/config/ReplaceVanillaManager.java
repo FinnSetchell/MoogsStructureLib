@@ -208,8 +208,14 @@ public final class ReplaceVanillaManager {
         return replacements == null ? List.of() : replacements.stream().filter(ReplaceVanillaManager::isActive).toList();
     }
 
+    /**
+     * On when its preset is, unless a mod turns its stand-in off. Then nothing could take the vanilla structure's
+     * place, so the vanilla structure generates as before: with MFR's preset off, MNS's preset would otherwise
+     * cancel the vanilla fortress for a mega fortress that MFR turns off, leaving no fortress at all.
+     */
     public static boolean isActive(Replacement replacement) {
-        return MslConfig.get().presetEnabled(replacement.modid(), replacement.presetId(), replacement.defaultEnabled());
+        return MslConfig.get().presetEnabled(replacement.modid(), replacement.presetId(), replacement.defaultEnabled())
+                && (replacement.replacementStructure() == null || !DISABLED.containsKey(replacement.replacementStructure()));
     }
 
     /** Every parsed replacement, enabled or not, in a fixed order, for the alias table to filter. */

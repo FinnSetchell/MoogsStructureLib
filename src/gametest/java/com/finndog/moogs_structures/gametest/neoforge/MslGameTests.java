@@ -1768,8 +1768,9 @@ public class MslGameTests {
             wrong.add("the set avoiding msl_test_disabled lost its chunk " + near[0] + ", " + near[1]);
         }
 
-        // A preset's stand-in that a mod turns off is no stand-in: nothing may lead to it. msl_test_replacing_preset
-        // replaces msl_test_replaced with msl_test_disabled.
+        // A preset's stand-in that a mod turns off is no stand-in: the structure it would replace generates as before,
+        // and nothing leads to the stand-in. msl_test_replacing_preset replaces msl_test_kept with msl_test_disabled,
+        // and msl_test_replaced with nothing named.
         Optional<ReplaceVanillaManager.PresetInfo> replacing = ReplaceVanillaManager.getPresets().stream()
                 .filter(p -> p.modid().equals("moogs_structures") && p.presetId().equals("msl_test_replacing_preset"))
                 .findFirst();
@@ -1779,8 +1780,15 @@ public class MslGameTests {
             boolean was = ReplaceVanillaManager.isPresetEnabled(replacing.get());
             try {
                 ReplaceVanillaManager.setPresetEnabled(replacing.get(), true);
-                if (!com.finndog.moogs_structures.replacement.ReplacementAliases.forVanilla(id("msl_test_replaced")).isEmpty()) {
-                    wrong.add("searches, tags and spawns for msl_test_replaced lead to msl_test_disabled, which never starts");
+                if (ReplaceVanillaManager.shouldCancelVanilla(id("msl_test_kept"))
+                        || !ReplaceVanillaManager.getActiveReplacements(id("msl_test_kept")).isEmpty()) {
+                    wrong.add("msl_test_kept is still replaced by msl_test_disabled, which never starts, so neither generates");
+                }
+                if (!com.finndog.moogs_structures.replacement.ReplacementAliases.forVanilla(id("msl_test_kept")).isEmpty()) {
+                    wrong.add("searches, tags and spawns for msl_test_kept lead to msl_test_disabled, which never starts");
+                }
+                if (!ReplaceVanillaManager.shouldCancelVanilla(id("msl_test_replaced"))) {
+                    wrong.add("the same preset no longer replaces msl_test_replaced");
                 }
             } finally {
                 ReplaceVanillaManager.setPresetEnabled(replacing.get(), was);
