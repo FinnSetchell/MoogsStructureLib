@@ -11,6 +11,7 @@
   "moogs_structures.config.preview.unavailable": "No preview for this mod.",
   "moogs_structures.config.enabled": "Enabled",
   "moogs_structures.config.disabled": "Disabled",
+  "moogs_structures.config.turned_off_by": "%s: turned off by %s",
   "moogs_structures.cloth_required.title": "Moog's Structure Lib",
   "moogs_structures.cloth_required.message": "Moog's Structure Lib's config screen requires Cloth Config API. Install it to configure in game."
 }

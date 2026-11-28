@@ -1,4 +1,8 @@
 {
+  "disables": [
+    "moogs_structures:msl_test_disabled",
+    "msl_test_missing:fortress"
+  ],
   "presets": [
     {
       "id": "msl_test_preset",

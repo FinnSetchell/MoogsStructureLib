@@ -96,8 +96,8 @@ public class AdvancedRandomSpread extends RandomSpreadStructurePlacement {
     // Stamped with the set id: true when none of the set's structures generates on this Minecraft version
     // (mc_versions), so the set acts as turned off and doesn't push its neighbours away either.
     private volatile boolean noStructureOnThisVersion;
-    // Stamped with the ids of the set's structures: when a replacement preset that is on covers every one, the set
-    // starts nothing, so it acts as turned off. Empty when no preset can replace the set as a whole.
+    // Stamped with the ids of the set's structures: when replacement presets that are on, or mods' "disables" lists,
+    // cover every one, the set starts nothing, so it acts as turned off. Empty when nothing can cover the set as a whole.
     private volatile List<ResourceLocation> structureIds = List.of();
 
     //? if <1.20.6 {
@@ -220,7 +220,8 @@ public class AdvancedRandomSpread extends RandomSpreadStructurePlacement {
 
     /**
      * Whether this set starts no structure anywhere: turned off in the config, none of its structures generates on
-     * this Minecraft version, a replacement preset that is on replaces every structure in it, or generates keeps it
+     * this Minecraft version, replacement presets that are on or mods' "disables" lists cover every structure in it,
+     * or generates keeps it
      * off for the current state of its replacement. Generation, structure searches and other sets' exclusion zones
      * all ask it.
      */
@@ -246,9 +247,9 @@ public class AdvancedRandomSpread extends RandomSpreadStructurePlacement {
     }
 
     /**
-     * Whether a replacement preset that is on replaces every structure in this set, as one mod's preset can replace
-     * another mod's structure. The game then starts none of them, so the set starts nothing. Read live, so toggling
-     * the preset in game applies to the next chunks.
+     * Whether every structure in this set is replaced by a preset that is on or turned off by a mod's "disables"
+     * list, as one mod can replace or turn off another mod's structure. The game then starts none of them, so the set
+     * starts nothing. Read live, so toggling a preset in game applies to the next chunks.
      */
     private boolean isReplacedAsAWhole() {
         List<ResourceLocation> ids = this.structureIds;

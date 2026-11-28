@@ -11,6 +11,7 @@ import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -75,13 +76,20 @@ public final class MoogsStructuresConfigScreen {
                     .setSaveConsumer(v -> { if (v != toPercent(MslConfig.get().getModFrequency(group.modid()))) MslConfig.get().setModFrequencyAndSave(group.modid(), v / 100.0); })
                     .build());
             for (StructureListManager.StructureEntry s : group.structures()) {
-                entries.add(structureRow(s));
+                entries.add(structureRow(eb, s));
             }
             category.addEntry(eb.startSubCategory(Component.literal(group.modName()), entries).setExpanded(false).build());
         }
     }
 
-    private static AbstractConfigListEntry structureRow(StructureListManager.StructureEntry s) {
+    private static AbstractConfigListEntry structureRow(ConfigEntryBuilder eb, StructureListManager.StructureEntry s) {
+        // Another mod always turns this one off: say which, with nothing to toggle or tune.
+        ResourceLocation id = ResourceLocation.tryParse(s.structureId());
+        var turnedOff = id != null ? ReplaceVanillaManager.disabledBy(id) : java.util.Optional.<ReplaceVanillaManager.Disable>empty();
+        if (turnedOff.isPresent()) {
+            return eb.startTextDescription(Component.translatable("moogs_structures.config.turned_off_by", s.name(), turnedOff.get().modName())
+                    .withStyle(ChatFormatting.GRAY)).build();
+        }
         if (s.spacingKey() != null) {
             int value = toPercent(MslConfig.get().getStructureFrequency(s.spacingKey()));
             return new SpacingPreviewSliderEntry(Component.literal(s.name()), 25, 400, value, 100,

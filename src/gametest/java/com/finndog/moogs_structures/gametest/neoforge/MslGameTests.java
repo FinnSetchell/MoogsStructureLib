@@ -215,6 +215,9 @@ public class MslGameTests {
         tests.put("set_off_for_its_replacement_pushes_nothing_away", MslGameTests::setOffForItsReplacementPushesNothingAway);
         tests.put("super_exclusion_zone_avoids_several_sets", MslGameTests::superExclusionZoneAvoidsSeveralSets);
         tests.put("replaced_set_pushes_nothing_away", MslGameTests::replacedSetPushesNothingAway);
+        tests.put("disabled_structure_is_turned_off", MslGameTests::disabledStructureIsTurnedOff);
+        tests.put("disabled_id_matching_nothing_is_harmless", MslGameTests::disabledIdMatchingNothingIsHarmless);
+        tests.put("locate_names_the_mod_that_turned_it_off", MslGameTests::locateNamesTheModThatTurnedItOff);
         tests.put("cached_height_matches_the_generator", MslGameTests::cachedHeightMatchesTheGenerator);
         tests.put("height_cache_lets_go_of_a_closed_world", MslGameTests::heightCacheLetsGoOfAClosedWorld);
         tests.put("spawner_mobs_keep_their_nbt", MslGameTests::spawnerMobsKeepTheirNbt);
@@ -1712,6 +1715,146 @@ public class MslGameTests {
             ReplaceVanillaManager.setPresetEnabled(preset.get(), was);
         }
         finish(helper, wrong);
+    }
+
+    /**
+     * A structure a mod lists under "disables" never starts, and no config turns it back on: generation cancels it,
+     * the set holding only it reads as off, searches skip it and no other set's zone is pushed by it. Structures the
+     * list doesn't name are left alone. The test manifest lists msl_test_disabled.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void disabledStructureIsTurnedOff(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        ServerLevel level = helper.getLevel();
+        var state = level.getChunkSource().getGeneratorState();
+        //? if <1.21.2 {
+        StructureSet set = level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET).get(id("msl_test_disabled"));
+        Structure structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).get(id("msl_test_disabled"));
+        //?} else {
+        /*StructureSet set = level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).getValue(id("msl_test_disabled"));
+        Structure structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValue(id("msl_test_disabled"));
+        *///?}
+        if (set == null || structure == null || !(set.placement() instanceof AdvancedRandomSpread spread)) {
+            wrong.add("msl_test_disabled or its set did not load");
+            finish(helper, wrong);
+            return;
+        }
+        var by = ReplaceVanillaManager.disabledBy(id("msl_test_disabled"));
+        if (by.isEmpty() || by.get().modName().isBlank()) {
+            wrong.add("msl_test_disabled is not listed as turned off by a mod with a name");
+        }
+        if (!ReplaceVanillaManager.shouldCancelVanilla(id("msl_test_disabled"))) {
+            wrong.add("generation would still start msl_test_disabled");
+        }
+        // The same placement with nothing turned off, for where the set would have started.
+        AdvancedRandomSpread twin = spread(level, 91, "\"spread_type\":\"linear\"");
+        expectSearch(level, spread, structure, farChunk(twin, state), state, false, "turned off", wrong);
+
+        AdvancedRandomSpread free = spread(level, 71, "\"spread_type\":\"linear\"");
+        AdvancedRandomSpread neighbour = spread(level, 71, zone("[\"moogs_structures:msl_test_disabled\"]", 2));
+        int[] near = null;
+        for (int x = 2950; x <= 3050 && near == null; x++) {
+            for (int z = 2950; z <= 3050 && near == null; z++) {
+                if (free.isStructureChunk(state, x, z) && twinWithin(twin, state, x, z, 2)) {
+                    near = new int[]{x, z};
+                }
+            }
+        }
+        if (near == null) {
+            wrong.add("no chunk of the neighbour's lies near where msl_test_disabled would start");
+        } else if (!neighbour.isStructureChunk(state, near[0], near[1])) {
+            wrong.add("the set avoiding msl_test_disabled lost its chunk " + near[0] + ", " + near[1]);
+        }
+
+        for (ResourceLocation other : List.of(id("msl_test_gated"), id("msl_test_avoided_a"), id("msl_test_partly_replaced"))) {
+            if (ReplaceVanillaManager.disabledBy(other).isPresent()) {
+                wrong.add(other + " is turned off though no list names it");
+            }
+        }
+        finish(helper, wrong);
+    }
+
+    /**
+     * An id under "disables" that names no structure in the game (another mod that isn't installed) is kept and does
+     * nothing: the world loads, and the sets that do exist are unchanged.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void disabledIdMatchingNothingIsHarmless(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        ServerLevel level = helper.getLevel();
+        ResourceLocation missing = ResourceLocation.fromNamespaceAndPath("msl_test_missing", "fortress");
+        //? if <1.21.2 {
+        boolean exists = level.registryAccess().registryOrThrow(Registries.STRUCTURE).containsKey(missing)
+                || level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET).containsKey(missing);
+        StructureSet partly = level.registryAccess().registryOrThrow(Registries.STRUCTURE_SET).get(id("msl_test_partly_replaced"));
+        //?} else {
+        /*boolean exists = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).containsKey(missing)
+                || level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).containsKey(missing);
+        StructureSet partly = level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET).getValue(id("msl_test_partly_replaced"));
+        *///?}
+        if (exists) {
+            wrong.add(missing + " exists, so this test proves nothing");
+        }
+        if (ReplaceVanillaManager.disabledBy(missing).isEmpty()) {
+            wrong.add(missing + " was dropped from the list instead of kept");
+        }
+        if (partly == null || !(partly.placement() instanceof AdvancedRandomSpread partlySpread) || partlySpread.isDisabled()) {
+            wrong.add("a set holding nothing that is listed reads as off");
+        }
+        finish(helper, wrong);
+    }
+
+    /** /locate of a structure a mod turns off answers at once, naming the mod, instead of searching. */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void locateNamesTheModThatTurnedItOff(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        ServerLevel level = helper.getLevel();
+        List<String> said = new ArrayList<>();
+        net.minecraft.commands.CommandSource collect = new net.minecraft.commands.CommandSource() {
+            @Override
+            public void sendSystemMessage(net.minecraft.network.chat.Component message) {
+                said.add(message.getString());
+            }
+
+            @Override
+            public boolean acceptsSuccess() {
+                return true;
+            }
+
+            @Override
+            public boolean acceptsFailure() {
+                return true;
+            }
+
+            @Override
+            public boolean shouldInformAdmins() {
+                return false;
+            }
+        };
+        level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withSource(collect),
+                "locate structure moogs_structures:msl_test_disabled");
+        String name = ReplaceVanillaManager.disabledBy(id("msl_test_disabled")).map(ReplaceVanillaManager.Disable::modName).orElse("?");
+        if (said.stream().noneMatch(line -> line.contains("is turned off by " + name))) {
+            wrong.add("/locate said " + said + ", not that " + name + " turns it off");
+        }
+        finish(helper, wrong);
+    }
+
+    private static boolean twinWithin(AdvancedRandomSpread twin, net.minecraft.world.level.chunk.ChunkGeneratorStructureState state, int x, int z, int range) {
+        for (int i = x - range; i <= x + range; i++) {
+            for (int j = z - range; j <= z + range; j++) {
+                if (twin.isStructureChunk(state, i, j)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static String zone(String otherSet, int chunkCount) {

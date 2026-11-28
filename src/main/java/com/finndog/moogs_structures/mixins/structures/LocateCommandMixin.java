@@ -57,7 +57,8 @@ public class LocateCommandMixin {
     private static DynamicCommandExceptionType ERROR_STRUCTURE_NOT_FOUND;
 
     /**
-     * When a structure has been replaced or disabled via the Moogs Structures config, doesn't generate
+     * When a structure has been replaced, turned off by another mod's "disables" list or disabled via the Moogs
+     * Structures config, doesn't generate
      * on this Minecraft version (mc_versions), or every set holding it is kept off by its replacement
      * preset's current state (generates), tell the player instead of running the vanilla
      * search (which has nothing left to find, and would run the full - up to 2000 chunk - radius
@@ -78,6 +79,13 @@ public class LocateCommandMixin {
             //?} else {
             /*ResourceLocation id = key.identifier();
             *///?}
+            var turnedOff = ReplaceVanillaManager.disabledBy(id);
+            if (turnedOff.isPresent()) {
+                String modName = turnedOff.get().modName();
+                source.sendSuccess(() -> Component.literal(id + " is turned off by " + modName + "."), false);
+                cir.setReturnValue(1);
+                return;
+            }
             if (MslConfig.get().isStructureDisabled(id)) {
                 source.sendSuccess(() -> Component.literal(
                         id + " is disabled in the Moogs Structures config (config/moogs_structures.json)."), false);
