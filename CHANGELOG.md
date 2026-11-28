@@ -17,6 +17,7 @@
 - Structure mods can write a spawner's mob once, and its armour, weapons, name and health now carry over to every Minecraft version
 - Mods can now have some structures appear only while they replace a vanilla structure, or only while they don't
 - Nether structures can sit on the lowest of their corners, like Overworld ones
+- Mods can now keep caves from cutting away the ground under their structures, so buildings no longer float over a cave
 
 ### Fixed
 - The Forge version now loads on Minecraft 1.21.5 to 1.21.8 and 26.1
@@ -48,6 +49,7 @@
 - Paintings in structures no longer end up one block too high or one block to the side, where they could overlap the painting next to them
 - Armour stands and mobs in turned parts of structures now face the right way with Fabric, instead of the opposite way
 - Tall Nether structures no longer break through the bedrock roof
+- Structures that carve out the ground around them no longer leave holes in the Nether's bedrock roof
 
 ---
 
