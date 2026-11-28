@@ -192,6 +192,7 @@ public class MslGameTests {
         tests.put("rail_rotation_every_shape", MslGameTests::railRotationEveryShape);
         tests.put("follow_floor_onto_a_step", MslGameTests::followFloorOntoAStep);
         tests.put("pillar_down_to_ground", MslGameTests::pillarDownToGround);
+        tests.put("pillar_stops_at_block_entities", MslGameTests::pillarStopsAtBlockEntities);
         tests.put("rail_slope_towards_higher_ground", MslGameTests::railSlopeTowardsHigherGround);
         tests.put("jigsaw_joint_rules", MslGameTests::jigsawJointRules);
         tests.put("box_octree_matches_every_box", MslGameTests::boxOctreeMatchesEveryBox);
@@ -471,6 +472,60 @@ public class MslGameTests {
         }
         if (!helper.getBlockState(new BlockPos(10, 1, 10)).is(Blocks.STONE)) {
             wrong.add("the ground under the pillar was replaced");
+        }
+        finish(helper, wrong);
+    }
+
+    /**
+     * pillar_processor: a pillar running down onto a brewing stand, or up onto a skull, stops short of it, so
+     * neither block (nor its block entity) is replaced. Glass in its way is still replaced.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void pillarStopsAtBlockEntities(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        ground(helper, 1);
+        helper.setBlock(new BlockPos(1, 12, 1), Blocks.POLISHED_ANDESITE.defaultBlockState());
+        helper.setBlock(new BlockPos(2, 12, 1), Blocks.POLISHED_DIORITE.defaultBlockState());
+        StructureTemplate trigger = capture(helper, new BlockPos(1, 12, 1), new Vec3i(1, 1, 1));
+        StructureTemplate upTrigger = capture(helper, new BlockPos(2, 12, 1), new Vec3i(1, 1, 1));
+        helper.setBlock(new BlockPos(1, 12, 1), Blocks.AIR.defaultBlockState());
+        helper.setBlock(new BlockPos(2, 12, 1), Blocks.AIR.defaultBlockState());
+        StructureProcessor down = processor(helper, "{\"processor_type\":\"moogs_structures:pillar_processor\",\"pillar_trigger_and_replacements\":"
+                + "[{\"trigger\":" + state("minecraft:polished_andesite") + ",\"replacement\":" + state("minecraft:stone_bricks") + "}]}");
+        StructureProcessor up = processor(helper, "{\"processor_type\":\"moogs_structures:pillar_processor\",\"direction\":\"up\",\"pillar_length\":8,"
+                + "\"pillar_trigger_and_replacements\":[{\"trigger\":" + state("minecraft:polished_diorite") + ",\"replacement\":" + state("minecraft:stone_bricks") + "}]}");
+
+        // Down onto a brewing stand standing on the ground.
+        helper.setBlock(new BlockPos(6, 2, 6), Blocks.BREWING_STAND.defaultBlockState());
+        place(helper, trigger, new BlockPos(6, 8, 6), new StructurePlaceSettings().addProcessor(down));
+        if (!helper.getBlockState(new BlockPos(6, 2, 6)).is(Blocks.BREWING_STAND) || helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(6, 2, 6))) == null) {
+            wrong.add("the brewing stand under the pillar became " + helper.getBlockState(new BlockPos(6, 2, 6)).getBlock());
+        }
+        int overStand = count(helper, new BlockPos(6, 3, 6), new BlockPos(6, 8, 6), Blocks.STONE_BRICKS);
+        if (overStand != 6) {
+            wrong.add(overStand + " stone bricks from the trigger down to the brewing stand, not 6");
+        }
+
+        // Up onto a skull hanging from a ceiling.
+        helper.setBlock(new BlockPos(14, 11, 6), Blocks.STONE.defaultBlockState());
+        helper.setBlock(new BlockPos(14, 10, 6), Blocks.SKELETON_SKULL.defaultBlockState());
+        place(helper, upTrigger, new BlockPos(14, 6, 6), new StructurePlaceSettings().addProcessor(up));
+        if (!helper.getBlockState(new BlockPos(14, 10, 6)).is(Blocks.SKELETON_SKULL) || helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(14, 10, 6))) == null) {
+            wrong.add("the skull over the pillar became " + helper.getBlockState(new BlockPos(14, 10, 6)).getBlock());
+        }
+        int underSkull = count(helper, new BlockPos(14, 6, 6), new BlockPos(14, 9, 6), Blocks.STONE_BRICKS);
+        if (underSkull != 4) {
+            wrong.add(underSkull + " stone bricks from the trigger up to the skull, not 4");
+        }
+
+        // Down onto glass on the ground (no block entity, lets light through): the glass is still replaced.
+        helper.setBlock(new BlockPos(18, 2, 18), Blocks.GLASS.defaultBlockState());
+        place(helper, trigger, new BlockPos(18, 8, 18), new StructurePlaceSettings().addProcessor(down));
+        int throughGlass = count(helper, new BlockPos(18, 2, 18), new BlockPos(18, 8, 18), Blocks.STONE_BRICKS);
+        if (throughGlass != 7) {
+            wrong.add(throughGlass + " stone bricks from the trigger down through the glass to the ground, not 7");
         }
         finish(helper, wrong);
     }
