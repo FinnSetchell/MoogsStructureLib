@@ -76,4 +76,18 @@ public class PlatformConfigImpl implements PlatformConfig {
                 .map(m -> m.getMetadata().getName())
                 .orElse(null);
     }
+
+    // Fabric gives each mod's own pack the mod's id.
+    @Override
+    public List<String> getPackModIds(String packId) {
+        return FabricLoader.getInstance().isModLoaded(packId) ? List.of(packId) : List.of();
+    }
+
+    @Override
+    public boolean dependsOn(String modid, String dependency) {
+        return FabricLoader.getInstance().getModContainer(modid)
+                .map(m -> m.getMetadata().getDependencies().stream()
+                        .anyMatch(d -> d.getKind().isPositive() && d.getModId().equals(dependency)))
+                .orElse(false);
+    }
 }

@@ -93,4 +93,27 @@ public class PlatformConfigImpl implements PlatformConfig {
                 .map(c -> c.getModInfo().getDisplayName())
                 .orElse(null);
     }
+
+    // Forge names a mod file's pack "mod:" + the id of the file's first mod.
+    @Override
+    public List<String> getPackModIds(String packId) {
+        if (!packId.startsWith("mod:")) return List.of();
+        String id = packId.substring("mod:".length());
+        //? if <26.1.2 {
+        return ModList.get().isLoaded(id) ? List.of(id) : List.of();
+        //?} else {
+        /*return ModList.isLoaded(id) ? List.of(id) : List.of();
+        *///?}
+    }
+
+    @Override
+    public boolean dependsOn(String modid, String dependency) {
+        //? if <26.1.2 {
+        return ModList.get().getModContainerById(modid)
+        //?} else {
+        /*return ModList.getModContainerById(modid)
+        *///?}
+                .map(c -> c.getModInfo().getDependencies().stream().anyMatch(d -> d.getModId().equals(dependency)))
+                .orElse(false);
+    }
 }

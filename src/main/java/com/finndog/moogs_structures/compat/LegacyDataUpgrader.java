@@ -2,6 +2,7 @@
 /*package com.finndog.moogs_structures.compat;
 
 import com.finndog.moogs_structures.MoogsStructuresCommon;
+import com.finndog.moogs_structures.config.PlatformConfig;
 import com.finndog.moogs_structures.world.processors.BlockAliasCompatCodec;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -36,6 +37,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * </ul>
  * Each rewrite only fires on the old key, so data already in 26.3 form passes through untouched,
  * and each is scoped to the registries where the shape can occur.
+ *
+ * Only data shipped by MSL itself or by a mod that lists MSL as a dependency is touched, whatever its
+ * namespace. Every other pack (vanilla, other mods, world datapacks) loads exactly as its author wrote
+ * it: rewriting another mod's old data can turn a section 26.3 would quietly ignore into one it
+ * rejects, and a registry error stops every world from loading.
  ^/
 public final class LegacyDataUpgrader {
     private static final Set<String> BLOCK_STATE_REGISTRIES = Set.of(
@@ -53,11 +59,12 @@ public final class LegacyDataUpgrader {
             "rolls", "bonus_rolls", "count", "levels", "damage", "amplifier", "duration", "amount", "chance");
 
     private static final Set<String> REPORTED_NAMESPACES = ConcurrentHashMap.newKeySet();
+    private static final Map<String, Boolean> MOOG_PACKS = new ConcurrentHashMap<>();
 
     private LegacyDataUpgrader() {}
 
-    public static JsonElement upgrade(ResourceKey<?> elementKey, JsonElement json) {
-        if (!(json instanceof JsonObject root)) return json;
+    public static JsonElement upgrade(ResourceKey<?> elementKey, JsonElement json, String packId) {
+        if (!(json instanceof JsonObject root) || !isMoogPack(packId)) return json;
         String registry = elementKey.registry().toString();
         int changes = 0;
 
@@ -78,6 +85,17 @@ public final class LegacyDataUpgrader {
             }
         }
         return json;
+    }
+
+    /^* Whether the pack is a mod jar's own pack, from MSL or a mod that depends on it. ^/
+    public static boolean isMoogPack(String packId) {
+        return MOOG_PACKS.computeIfAbsent(packId, id -> {
+            PlatformConfig platform = PlatformConfig.INSTANCE;
+            for (String modid : platform.getPackModIds(id)) {
+                if (modid.equals(MoogsStructuresCommon.MODID) || platform.dependsOn(modid, MoogsStructuresCommon.MODID)) return true;
+            }
+            return false;
+        });
     }
 
     // --- block states -------------------------------------------------------------------------
