@@ -23,7 +23,9 @@ import java.util.TreeMap;
  * should a vanilla structure be cancelled, and what replaced it.
  *
  * A preset is a named bundle of replacements defined in
- * data/&lt;modid&gt;/moogs_structures/replace_vanilla.json. Runs at mod init.
+ * data/&lt;modid&gt;/moogs_structures/replace_vanilla.json. The same file can list structures under "disables",
+ * outside any preset: another mod's structures this mod always turns off, which no config can turn back on.
+ * Runs at mod init.
  */
 public final class ReplaceVanillaManager {
     private ReplaceVanillaManager() {}
@@ -31,6 +33,9 @@ public final class ReplaceVanillaManager {
     public record Replacement(String modid, String presetId, boolean defaultEnabled,
                               ResourceLocation vanillaStructure, ResourceLocation replacementStructure,
                               ReplacementOptions options) {}
+
+    /** A structure a mod always turns off, named by its "disables" list. */
+    public record Disable(String modid, String modName, ResourceLocation structure) {}
 
     /** A preset as shown in the in-game config screen. */
     public record PresetInfo(String modid, String presetId, String name, String description, boolean defaultEnabled) {}
@@ -44,6 +49,9 @@ public final class ReplaceVanillaManager {
     // vanilla structure id -> every replacement aimed at it, for the disable mixin and locate command.
     // Two mods can replace the same vanilla structure (MNS and MFR both replace the fortress).
     private static final Map<ResourceLocation, List<Replacement>> BY_VANILLA_STRUCTURE = new HashMap<>();
+    // structure id -> the mod that turns it off. When two mods list the same structure, the first mod id wins, so
+    // every loader names the same mod.
+    private static final Map<ResourceLocation, Disable> DISABLED = new TreeMap<>();
     // Mod list order differs between loaders and installs, so anything that has to pick between
     // replacements uses this order instead.
     private static final Comparator<Replacement> ORDER = Comparator.comparing(Replacement::modid)
@@ -57,6 +65,7 @@ public final class ReplaceVanillaManager {
         PRESETS.clear();
         BY_VANILLA_KEY.clear();
         BY_VANILLA_STRUCTURE.clear();
+        DISABLED.clear();
 
         Map<String, String> manifests = PlatformConfig.INSTANCE.getOptionalPackManifests();
         for (Map.Entry<String, String> entry : manifests.entrySet()) {
@@ -81,6 +90,7 @@ public final class ReplaceVanillaManager {
         JsonElement rootEl = JsonParser.parseString(json);
         if (!rootEl.isJsonObject()) return;
         JsonObject root = rootEl.getAsJsonObject();
+        parseDisables(modid, root);
         if (!root.has("presets") || !root.get("presets").isJsonArray()) return;
 
         for (JsonElement presetEl : root.getAsJsonArray("presets")) {
@@ -120,6 +130,52 @@ public final class ReplaceVanillaManager {
         }
     }
 
+    /**
+     * The "disables" list: structure ids this mod always turns off. An id that names no structure in the game is kept
+     * as it is and does nothing, so a mod can list another mod's structure whether or not that mod is installed.
+     */
+    private static void parseDisables(String modid, JsonObject root) {
+        if (!root.has("disables")) return;
+        if (!root.get("disables").isJsonArray()) {
+            MoogsStructuresCommon.LOGGER.warn("Moogs Structures: \"disables\" in '{}' replace_vanilla.json is not a list", modid);
+            return;
+        }
+        String modName = modName(modid, root);
+        for (JsonElement el : root.getAsJsonArray("disables")) {
+            ResourceLocation id = el.isJsonPrimitive() ? ResourceLocation.tryParse(el.getAsString()) : null;
+            if (id == null) {
+                MoogsStructuresCommon.LOGGER.warn("Moogs Structures: skipping malformed entry {} in \"disables\" of '{}'", el, modid);
+                continue;
+            }
+            Disable existing = DISABLED.get(id);
+            if (existing == null || modid.compareTo(existing.modid()) < 0) {
+                DISABLED.put(id, new Disable(modid, modName, id));
+            }
+        }
+    }
+
+    /** The mod's name as players know it: the manifest's mod_name, else the loader's display name, else its id. */
+    private static String modName(String modid, JsonObject root) {
+        if (root.has("structures") && root.get("structures").isJsonObject()) {
+            JsonObject structures = root.getAsJsonObject("structures");
+            if (structures.has("mod_name") && structures.get("mod_name").isJsonPrimitive()) {
+                return structures.get("mod_name").getAsString();
+            }
+        }
+        String loaderName = PlatformConfig.INSTANCE.getModName(modid);
+        return loaderName != null ? loaderName : modid;
+    }
+
+    /** Every structure some mod turns off for good. */
+    public static java.util.Set<ResourceLocation> disabledStructures() {
+        return java.util.Set.copyOf(DISABLED.keySet());
+    }
+
+    /** The mod that always turns this structure off, if one lists it under "disables". */
+    public static Optional<Disable> disabledBy(ResourceLocation structure) {
+        return Optional.ofNullable(DISABLED.get(structure));
+    }
+
     public static boolean isEnabled(String modid, String vanillaKey) {
         Replacement r = BY_VANILLA_KEY.get(modid + "/" + vanillaKey);
         return r != null && MslConfig.get().presetEnabled(r.modid(), r.presetId(), r.defaultEnabled());
@@ -135,8 +191,9 @@ public final class ReplaceVanillaManager {
                 .findFirst();
     }
 
-    /** True when any replacement targeting this vanilla structure is currently enabled. */
+    /** True when a mod turns this structure off, or any replacement targeting it is currently enabled. */
     public static boolean shouldCancelVanilla(ResourceLocation vanillaStructure) {
+        if (DISABLED.containsKey(vanillaStructure)) return true;
         List<Replacement> replacements = BY_VANILLA_STRUCTURE.get(vanillaStructure);
         if (replacements == null) return false;
         for (Replacement r : replacements) {
@@ -151,8 +208,14 @@ public final class ReplaceVanillaManager {
         return replacements == null ? List.of() : replacements.stream().filter(ReplaceVanillaManager::isActive).toList();
     }
 
+    /**
+     * On when its preset is, unless a mod turns its stand-in off. Then nothing could take the vanilla structure's
+     * place, so the vanilla structure generates as before: with MFR's preset off, MNS's preset would otherwise
+     * cancel the vanilla fortress for a mega fortress that MFR turns off, leaving no fortress at all.
+     */
     public static boolean isActive(Replacement replacement) {
-        return MslConfig.get().presetEnabled(replacement.modid(), replacement.presetId(), replacement.defaultEnabled());
+        return MslConfig.get().presetEnabled(replacement.modid(), replacement.presetId(), replacement.defaultEnabled())
+                && (replacement.replacementStructure() == null || !DISABLED.containsKey(replacement.replacementStructure()));
     }
 
     /** Every parsed replacement, enabled or not, in a fixed order, for the alias table to filter. */
@@ -160,9 +223,9 @@ public final class ReplaceVanillaManager {
         return BY_VANILLA_STRUCTURE.values().stream().flatMap(List::stream).sorted(ORDER).toList();
     }
 
-    /** True when any replacement binding exists, letting the mixin skip work entirely when unused. */
+    /** True when any replacement binding or disable exists, letting the mixin skip work entirely when unused. */
     public static boolean hasAnyBindings() {
-        return !BY_VANILLA_STRUCTURE.isEmpty();
+        return !BY_VANILLA_STRUCTURE.isEmpty() || !DISABLED.isEmpty();
     }
 
     /** Every discovered preset, for the in-game config screen. */

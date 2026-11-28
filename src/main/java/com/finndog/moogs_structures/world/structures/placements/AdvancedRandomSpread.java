@@ -40,6 +40,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.HashSet;
 //?}
+import java.util.List;
 import java.util.Optional;
 //? if >=1.21.1 {
 import java.util.Set;
@@ -95,6 +96,9 @@ public class AdvancedRandomSpread extends RandomSpreadStructurePlacement {
     // Stamped with the set id: true when none of the set's structures generates on this Minecraft version
     // (mc_versions), so the set acts as turned off and doesn't push its neighbours away either.
     private volatile boolean noStructureOnThisVersion;
+    // Stamped with the ids of the set's structures: when replacement presets that are on, or mods' "disables" lists,
+    // cover every one, the set starts nothing, so it acts as turned off. Empty when nothing can cover the set as a whole.
+    private volatile List<ResourceLocation> structureIds = List.of();
 
     //? if <1.20.6 {
     /*/^* Before 1.20.6: set while a structure search checks a chunk of a turned-off set (StructureSearchMixin). ^/
@@ -205,17 +209,24 @@ public class AdvancedRandomSpread extends RandomSpreadStructurePlacement {
         this.noStructureOnThisVersion = noStructureOnThisVersion;
     }
 
+    /** Stamped at world load: the ids of the set's structures, or none when one of them has no id. */
+    public void setStructureIds(List<ResourceLocation> structureIds) {
+        this.structureIds = List.copyOf(structureIds);
+    }
+
     private ResourceLocation effectiveDisableId() {
         return structureIdRL != null ? structureIdRL : this.owningSetIdRL;
     }
 
     /**
      * Whether this set starts no structure anywhere: turned off in the config, none of its structures generates on
-     * this Minecraft version, or generates keeps it off for the current state of its replacement. Generation,
-     * structure searches and other sets' exclusion zones all ask it.
+     * this Minecraft version, replacement presets that are on or mods' "disables" lists cover every structure in it,
+     * or generates keeps it
+     * off for the current state of its replacement. Generation, structure searches and other sets' exclusion zones
+     * all ask it.
      */
     public boolean isDisabled() {
-        if (this.noStructureOnThisVersion || isOffForReplacement()) {
+        if (this.noStructureOnThisVersion || isOffForReplacement() || isReplacedAsAWhole()) {
             return true;
         }
         ResourceLocation disableId = effectiveDisableId();
@@ -233,6 +244,24 @@ public class AdvancedRandomSpread extends RandomSpreadStructurePlacement {
             case WHEN_REPLACING -> !isReplacing();
             case UNLESS_REPLACING -> isReplacing();
         };
+    }
+
+    /**
+     * Whether every structure in this set is replaced by a preset that is on or turned off by a mod's "disables"
+     * list, as one mod can replace or turn off another mod's structure. The game then starts none of them, so the set
+     * starts nothing. Read live, so toggling a preset in game applies to the next chunks.
+     */
+    private boolean isReplacedAsAWhole() {
+        List<ResourceLocation> ids = this.structureIds;
+        if (ids.isEmpty() || !ReplaceVanillaManager.hasAnyBindings()) {
+            return false;
+        }
+        for (ResourceLocation id : ids) {
+            if (!ReplaceVanillaManager.shouldCancelVanilla(id)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public Generates generates() {

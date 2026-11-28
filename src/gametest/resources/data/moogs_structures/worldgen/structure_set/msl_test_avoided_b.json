@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "minecraft:end_city",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "moogs_structures:advanced_random_spread",
+    "salt": 52,
+    "spacing": 6,
+    "separation": 2
+  }
+}
