@@ -1270,7 +1270,8 @@ public class MslGameTests {
      * the ground at y 60 with 6 rows kept: its whole footprint is kept up to its top at 62 and not a row over, the column
      * beside its bottom corner is kept (the skirt), its middle is kept a row under it but not 7 rows under, its corner is
      * not kept 6 rows under (the plug narrows), and nothing 6 columns out. A structure without the field keeps nothing,
-     * so its chunks get no guard. Both MSL types take it, from 0 to 64 rows.
+     * so its chunks get no guard. A piece hanging from the ceiling keeps the rows of rock right over it, exactly within its
+     * footprint. Both MSL types take it, from 0 to 64 rows.
      */
     //? if <1.21.5 {
     @GameTest(templateNamespace = "moogs_structures", template = ARENA)
@@ -1306,6 +1307,17 @@ public class MslGameTests {
             if (CarverGuard.from(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), List.of(plain)) != null) {
                 wrong.add("a guard for a structure without protect_from_carvers");
             }
+        }
+        // A hanging piece keeps the rock right over it exactly, its footprint only, even without the field.
+        StructureStart hanging = laidOutStart(helper, flat, netherJson("guarded", "\"land_search_direction\":\"CEILING\",\"start_height\":{\"absolute\":0}"), chunk, wrong);
+        if (hanging != null) {
+            BoundingBox box = hanging.getPieces().get(0).getBoundingBox();
+            int rock = GenericNetherJigsawStructure.HANGING_ROCK_ROWS;
+            expectKept(hanging, box.minX(), box.maxY() + 1, box.minZ(), true, "the rock over a hanging piece's corner", wrong);
+            expectKept(hanging, box.maxX(), box.maxY() + rock, box.maxZ(), true, "the top row of rock over a hanging piece", wrong);
+            expectKept(hanging, box.minX(), box.maxY() + rock + 1, box.minZ(), false, "the row over a hanging piece's rock", wrong);
+            expectKept(hanging, box.minX() - 1, box.maxY() + 1, box.minZ(), false, "the rock beside a hanging piece", wrong);
+            expectKept(hanging, box.minX(), box.minY() - 1, box.minZ(), false, "the row under a hanging piece", wrong);
         }
         if (!((GenericJigsawStructure) decode(helper, generic("\"protect_from_carvers\":0"))).keepsAnythingFromCarvers()) {
             wrong.add("the overworld type with protect_from_carvers 0 keeps nothing");
