@@ -80,6 +80,25 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
         return DataResult.success(landSearch);
     }
 
+    /**
+     * {@code cannot_spawn_in_liquid} with {@code min_footprint_in_liquid} and {@code max_footprint_in_liquid}, in one
+     * slot (DFU groups cap at 16 slots); the JSON stays flat. Declared before CODEC, which reads it while it is built.
+     */
+    private static final MapCodec<Pair<Boolean, Pair<Optional<Double>, Optional<Double>>>> LIQUID = Codec.mapPair(
+                    Codec.BOOL.fieldOf("cannot_spawn_in_liquid").orElse(false),
+                    Codec.mapPair(StrictOptionalField.of(Codec.doubleRange(0.0, 1.0), "min_footprint_in_liquid"),
+                            StrictOptionalField.of(Codec.doubleRange(0.0, 1.0), "max_footprint_in_liquid")))
+            .flatXmap(GenericNetherJigsawStructure::checkFootprint, DataResult::success);
+
+    private static DataResult<Pair<Boolean, Pair<Optional<Double>, Optional<Double>>>> checkFootprint(Pair<Boolean, Pair<Optional<Double>, Optional<Double>>> liquid) {
+        Optional<Double> min = liquid.getSecond().getFirst();
+        Optional<Double> max = liquid.getSecond().getSecond();
+        if (min.isPresent() && max.isPresent() && min.get() > max.get()) {
+            return DataResult.error(() -> "min_footprint_in_liquid " + min.get() + " is more than max_footprint_in_liquid " + max.get());
+        }
+        return DataResult.success(liquid);
+    }
+
     //? if >=1.20.6 {
     public static final MapCodec<GenericNetherJigsawStructure> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
     //?} else {
@@ -96,7 +115,7 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
             Codec.intRange(1, 1000).optionalFieldOf("allowed_y_range_from_start").forGetter(structure -> structure.allowedYRangeFromStart),
             *///?}
             HeightProvider.CODEC.fieldOf("start_height").forGetter(structure -> structure.startHeight),
-            Codec.BOOL.fieldOf("cannot_spawn_in_liquid").orElse(false).forGetter(structure -> structure.cannotSpawnInLiquid),
+            LIQUID.forGetter(structure -> Pair.of(structure.cannotSpawnInLiquid, Pair.of(structure.minFootprintInLiquid, structure.maxFootprintInLiquidAtBase))),
             Codec.intRange(1, 100).optionalFieldOf("valid_biome_radius_check").forGetter(structure -> structure.biomeRadius),
             ResourceLocation.CODEC.listOf().fieldOf("pools_that_ignore_boundaries").orElse(new ArrayList<>()).xmap(HashSet::new, ArrayList::new).forGetter(structure -> structure.poolsThatIgnoreBoundaries),
             Codec.intRange(1, 128).optionalFieldOf("max_distance_from_center").forGetter(structure -> structure.maxDistanceFromCenter),
@@ -110,8 +129,8 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
             Codec.mapPair(EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE), GenericJigsawStructure.PROTECT_FROM_CARVERS)
                     .forGetter(structure -> Pair.of(structure.enhancedTerrainAdaptation, structure.protectFromCarvers)),
             GenericJigsawStructure.MC_VERSIONS.forGetter(structure -> structure.mcVersions)
-    ).apply(instance, (config, startPool, size, yAllowance, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch, useBoundingBoxHack, liquidSettings, adaptation, mcVersions) -> new GenericNetherJigsawStructure(
-            config, startPool, size, yAllowance, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch.getFirst(), landSearch.getSecond(), useBoundingBoxHack,
+    ).apply(instance, (config, startPool, size, yAllowance, startHeight, liquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch, useBoundingBoxHack, liquidSettings, adaptation, mcVersions) -> new GenericNetherJigsawStructure(
+            config, startPool, size, yAllowance, startHeight, liquid.getFirst(), liquid.getSecond().getFirst(), liquid.getSecond().getSecond(), biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch.getFirst(), landSearch.getSecond(), useBoundingBoxHack,
             liquidSettings, adaptation.getFirst(), adaptation.getSecond(), mcVersions)));
             //?} else {
             /*Codec.mapPair(StrictOptionalField.of(LiquidSettings.CODEC, "liquid_settings", LiquidSettings.APPLY_WATERLOGGING),
@@ -119,8 +138,8 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
                             Codec.mapPair(EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation", EnhancedTerrainAdaptation.NONE), GenericJigsawStructure.PROTECT_FROM_CARVERS)))
                     .forGetter(structure -> Pair.of(structure.liquidSettings, Pair.of(structure.encapsulateBackport, Pair.of(structure.enhancedTerrainAdaptation, structure.protectFromCarvers)))),
             GenericJigsawStructure.MC_VERSIONS.forGetter(structure -> structure.mcVersions)
-    ).apply(instance, (config, startPool, size, minYAllowed, maxYAllowed, allowedYRangeFromStart, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch, useBoundingBoxHack, liquidEncapsulateAndAdaptation, mcVersions) -> new GenericNetherJigsawStructure(
-            config, startPool, size, minYAllowed, maxYAllowed, allowedYRangeFromStart, startHeight, cannotSpawnInLiquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch.getFirst(), landSearch.getSecond(), useBoundingBoxHack,
+    ).apply(instance, (config, startPool, size, minYAllowed, maxYAllowed, allowedYRangeFromStart, startHeight, liquid, biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch, useBoundingBoxHack, liquidEncapsulateAndAdaptation, mcVersions) -> new GenericNetherJigsawStructure(
+            config, startPool, size, minYAllowed, maxYAllowed, allowedYRangeFromStart, startHeight, liquid.getFirst(), liquid.getSecond().getFirst(), liquid.getSecond().getSecond(), biomeRadius, poolsThatIgnoreBoundaries, maxDistanceFromCenter, ledgeOffsetY, landSearch.getFirst(), landSearch.getSecond(), useBoundingBoxHack,
             liquidEncapsulateAndAdaptation.getFirst(), liquidEncapsulateAndAdaptation.getSecond().getFirst(), liquidEncapsulateAndAdaptation.getSecond().getSecond().getFirst(),
             liquidEncapsulateAndAdaptation.getSecond().getSecond().getSecond(), mcVersions)));
             *///?}
@@ -130,6 +149,9 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
 
     public final Optional<Integer> ledgeOffsetY;
     public final LAND_SEARCH_DIRECTION searchDirection;
+    public final Optional<Double> minFootprintInLiquid;
+    /** {@code max_footprint_in_liquid}, read at the structure's base (see {@link #footprintInLiquidAtBase}) instead of by the parent type. */
+    public final Optional<Double> maxFootprintInLiquidAtBase;
 
     public GenericNetherJigsawStructure(StructureSettings config,
                                         Holder<StructureTemplatePool> startPool,
@@ -143,6 +165,8 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
                                         *///?}
                                         HeightProvider startHeight,
                                         boolean cannotSpawnInLiquid,
+                                        Optional<Double> minFootprintInLiquid,
+                                        Optional<Double> maxFootprintInLiquidAtBase,
                                         Optional<Integer> biomeRadius,
                                         HashSet<ResourceLocation> poolsThatIgnoreBoundaries,
                                         Optional<Integer> maxDistanceFromCenter,
@@ -190,6 +214,8 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
 
         this.ledgeOffsetY = ledgeOffsetY;
         this.searchDirection = searchDirection;
+        this.minFootprintInLiquid = minFootprintInLiquid;
+        this.maxFootprintInLiquidAtBase = maxFootprintInLiquidAtBase;
     }
 
     /**
@@ -242,22 +268,54 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
     }
 
     /**
-     * A hanging structure is laid out as soon as its spot is picked, because whether every piece hangs clear
-     * (checked in {@link #postLayoutAdjustments}) decides whether the spot is used at all, and {@code /locate}
-     * has to get the same answer. The laid-out pieces are kept, so they are not laid out twice. Everything
-     * it reads is the terrain before caves are carved, so the answer only depends on the seed.
+     * A hanging structure, or one that judges its footprint in liquid, is laid out as soon as its spot is picked,
+     * because whether every piece hangs clear (checked in {@link #postLayoutAdjustments}) or how much of the start
+     * piece sits in liquid decides whether the spot is used at all, and {@code /locate} has to get the same answer.
+     * The laid-out pieces are kept, so they are not laid out twice. Everything it reads is the terrain before caves
+     * are carved, so the answer only depends on the seed.
      */
     @Override
     public Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
         Optional<GenerationStub> stub = super.findGenerationPoint(context);
-        if (this.searchDirection != LAND_SEARCH_DIRECTION.CEILING || stub.isEmpty()) {
+        boolean judgesFootprint = this.minFootprintInLiquid.isPresent() || this.maxFootprintInLiquidAtBase.isPresent();
+        if ((this.searchDirection != LAND_SEARCH_DIRECTION.CEILING && !judgesFootprint) || stub.isEmpty()) {
             return stub;
         }
         StructurePiecesBuilder pieces = stub.get().getPiecesBuilder();
         if (pieces.isEmpty()) {
             return Optional.empty();
         }
+        if (judgesFootprint) {
+            // The start piece is the first piece laid out, already at its final height.
+            double share = footprintInLiquidAtBase(context, pieces.build().pieces().get(0).getBoundingBox());
+            if ((this.minFootprintInLiquid.isPresent() && share < this.minFootprintInLiquid.get())
+                    || (this.maxFootprintInLiquidAtBase.isPresent() && share > this.maxFootprintInLiquidAtBase.get())) {
+                return Optional.empty();
+            }
+        }
         return Optional.of(new GenerationStub(stub.get().position(), Either.right(pieces)));
+    }
+
+    /**
+     * {@code min_footprint_in_liquid} and {@code max_footprint_in_liquid}: the share of the columns under this box
+     * with a liquid in the box's bottom row or the row under it, so a structure sitting in a lava lake or floating on
+     * it counts and one in the rock beside it doesn't. Read on the parent type's footprint grid, in the terrain
+     * before structures and caves, so the answer only depends on the seed. The parent type reads the top of each
+     * column instead, which in the Nether is the bedrock roof.
+     */
+    public static double footprintInLiquidAtBase(GenerationContext context, BoundingBox box) {
+        int[] xs = footprintSamples(box.minX(), box.maxX());
+        int[] zs = footprintSamples(box.minZ(), box.maxZ());
+        int wet = 0;
+        for (int x : xs) {
+            for (int z : zs) {
+                NoiseColumn column = context.chunkGenerator().getBaseColumn(x, z, context.heightAccessor(), context.randomState());
+                if (!column.getBlock(box.minY()).getFluidState().isEmpty() || !column.getBlock(box.minY() - 1).getFluidState().isEmpty()) {
+                    wet++;
+                }
+            }
+        }
+        return (double) wet / (xs.length * zs.length);
     }
 
     /** Whether this structure hangs from a ceiling. */

@@ -207,6 +207,7 @@ public class MslGameTests {
         tests.put("nether_lowest_corner", MslGameTests::netherLowestCorner);
         tests.put("carvers_leave_protected_ground", MslGameTests::carversLeaveProtectedGround);
         tests.put("footprint_in_liquid_share", MslGameTests::footprintInLiquidShare);
+        tests.put("nether_footprint_in_liquid", MslGameTests::netherFootprintInLiquid);
         tests.put("biome_radius_reads_the_corner_height", MslGameTests::biomeRadiusReadsTheCornerHeight);
         tests.put("disabled_set_skipped_by_searches", MslGameTests::disabledSetSkippedBySearches);
         tests.put("sets_follow_their_replacement", MslGameTests::setsFollowTheirReplacement);
@@ -1419,6 +1420,76 @@ public class MslGameTests {
     }
 
     /**
+     * The Nether type's min_footprint_in_liquid and max_footprint_in_liquid read the liquid in the start piece's bottom
+     * row or the row under it, on the same grid, not the top of each column (the Nether's roof). The 5x5 piece starts
+     * at y 30 in rock to y 40, with a lava lake from y 20 to 31 under the west two of its five columns of samples: a
+     * share of 0.4. At y 32 the row under the piece is the top of the lake, and at y 45, in the air over the
+     * rock, nothing is under it. The two fields are numbers from 0 to 1, the minimum no more than the maximum.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void netherFootprintInLiquid(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        testPiece(helper);
+        ChunkPos chunk = new ChunkPos(100, 100);
+        int cx = chunk.getMinBlockX();
+        int cz = chunk.getMinBlockZ();
+        ChunkGenerator westLake = netherTerrain(helper, (x, y, z) -> y <= 40 && !(x <= cx - 1 && y >= 20 && y <= 31), (x, y, z) -> x <= cx - 1 && y >= 20 && y <= 31);
+        Map<Integer, Double> shares = new LinkedHashMap<>();
+        shares.put(30, 0.4);
+        shares.put(32, 0.4);
+        shares.put(45, 0.0);
+        for (Map.Entry<Integer, Double> share : shares.entrySet()) {
+            int y = share.getKey();
+            double got = GenericNetherJigsawStructure.footprintInLiquidAtBase(context(helper, westLake, chunk), new BoundingBox(cx - 2, y, cz - 2, cx + 2, y, cz + 2));
+            if (got != share.getValue()) {
+                wrong.add("a 5x5 piece at y " + y + " read " + got + " in liquid, not " + share.getValue());
+            }
+        }
+
+        Map<String, Boolean> spawns = new LinkedHashMap<>();
+        spawns.put("", true);
+        spawns.put("\"min_footprint_in_liquid\":0.4", true);
+        spawns.put("\"min_footprint_in_liquid\":0", true);
+        spawns.put("\"min_footprint_in_liquid\":0.41", false);
+        spawns.put("\"min_footprint_in_liquid\":1", false);
+        spawns.put("\"max_footprint_in_liquid\":0.4", true);
+        spawns.put("\"max_footprint_in_liquid\":0.39", false);
+        spawns.put("\"min_footprint_in_liquid\":0.2,\"max_footprint_in_liquid\":0.6", true);
+        spawns.put("\"cannot_spawn_in_liquid\":true,\"min_footprint_in_liquid\":0.4", true);
+        for (Map.Entry<String, Boolean> spawn : spawns.entrySet()) {
+            String fields = "\"land_search_direction\":\"FIXED_HEIGHT\",\"start_height\":{\"absolute\":30}" + (spawn.getKey().isEmpty() ? "" : "," + spawn.getKey());
+            Optional<Structure.GenerationStub> stub = decode(helper, netherTestPiece(fields)).findValidGenerationPoint(context(helper, westLake, chunk));
+            if (stub.isPresent() != spawn.getValue()) {
+                wrong.add("with {" + spawn.getKey() + "} at y 30, 0.4 in lava, it " + (stub.isPresent() ? "spawned" : "was turned down"));
+            } else if (stub.isPresent() && stub.get().getPiecesBuilder().build().pieces().get(0).getBoundingBox().minY() != 30) {
+                wrong.add("with {" + spawn.getKey() + "} the piece didn't stay at y 30");
+            }
+        }
+
+        for (String good : List.of("0", "0.75", "1")) {
+            accepted(helper, Structure.DIRECT_CODEC, nether("\"min_footprint_in_liquid\":" + good), wrong);
+            accepted(helper, Structure.DIRECT_CODEC, nether("\"max_footprint_in_liquid\":" + good), wrong);
+        }
+        refused(helper, Structure.DIRECT_CODEC, nether("\"min_footprint_in_liquid\":1.5"), "outside of range", wrong);
+        refused(helper, Structure.DIRECT_CODEC, nether("\"min_footprint_in_liquid\":-0.1"), "outside of range", wrong);
+        refused(helper, Structure.DIRECT_CODEC, nether("\"min_footprint_in_liquid\":\"most\""), "", wrong);
+        refused(helper, Structure.DIRECT_CODEC, nether("\"min_footprint_in_liquid\":0.8,\"max_footprint_in_liquid\":0.5"), "is more than max_footprint_in_liquid", wrong);
+
+        // Written back, both are top-level keys beside cannot_spawn_in_liquid, which they share a slot with.
+        Structure both = decode(helper, nether("\"cannot_spawn_in_liquid\":true,\"min_footprint_in_liquid\":0.25,\"max_footprint_in_liquid\":0.75"));
+        JsonElement written = Structure.DIRECT_CODEC.encodeStart(RegistryOps.create(JsonOps.INSTANCE, helper.getLevel().registryAccess()), both)
+                .result().orElse(null);
+        if (written == null || !written.isJsonObject()
+                || !written.getAsJsonObject().has("min_footprint_in_liquid") || !written.getAsJsonObject().has("max_footprint_in_liquid")
+                || !written.getAsJsonObject().has("cannot_spawn_in_liquid")) {
+            wrong.add("written back as " + written + ", not with min_footprint_in_liquid, max_footprint_in_liquid and cannot_spawn_in_liquid at the top");
+        }
+        finish(helper, wrong);
+    }
+
+    /**
      * valid_biome_radius_check reads the biomes at the ground's height under the start piece, whose middle MSL puts
      * on the start chunk's corner, on every version. Biomes here change with height (desert from y 120 up), the
      * ground is 13 blocks lower under a pond than on dry land, and start_height 64 sits on top of the ground. With
@@ -1628,6 +1699,13 @@ public class MslGameTests {
         return structureJson("moogs_structures:moogs_structures_generic_nether_jigsaw_structure", "\"land_search_direction\":\"HIGHEST_LAND\",", fields);
     }
 
+    /** A Nether structure whose start pool is msl_test_piece alone, with these placement fields (land search and start height included). */
+    private static String netherTestPiece(String placement) {
+        return "{\"type\":\"moogs_structures:moogs_structures_generic_nether_jigsaw_structure\",\"start_pool\":{\"fallback\":\"minecraft:empty\",\"elements\":[{\"weight\":1,\"element\":"
+                + "{\"element_type\":\"minecraft:single_pool_element\",\"location\":\"moogs_structures:msl_test_piece\",\"processors\":\"minecraft:empty\",\"projection\":\"rigid\"}}]},"
+                + "\"size\":1,\"biomes\":\"#minecraft:is_nether\",\"step\":\"surface_structures\",\"spawn_overrides\":{}," + placement + "}";
+    }
+
     private static String structureJson(String type, String extra, String fields) {
         return "{\"type\":\"" + type + "\",\"start_pool\":{\"fallback\":\"minecraft:empty\",\"elements\":[{\"weight\":1,\"element\":"
                 + "{\"element_type\":\"minecraft:single_pool_element\",\"location\":\"moogs_structures:msl_test_piece\",\"processors\":\"minecraft:empty\",\"projection\":\"rigid\"}}]},"
@@ -1677,10 +1755,15 @@ public class MslGameTests {
 
     /** The same, with rock wherever {@code rock} says. */
     private static ChunkGenerator netherTerrain(GameTestHelper helper, Rock rock) {
+        return netherTerrain(helper, rock, (x, y, z) -> false);
+    }
+
+    /** The same, with lava wherever {@code lava} says and there's no rock. */
+    private static ChunkGenerator netherTerrain(GameTestHelper helper, Rock rock, Rock lava) {
         if (!(helper.getLevel().getChunkSource().getGenerator() instanceof FlatLevelSource flat)) {
             throw new IllegalStateException("the game test world isn't flat");
         }
-        return new NetherTerrainGenerator(flat.settings(), rock);
+        return new NetherTerrainGenerator(flat.settings(), rock, lava);
     }
 
     /** Whether the test terrain has rock at a spot. */
@@ -1688,13 +1771,15 @@ public class MslGameTests {
         boolean at(int x, int y, int z);
     }
 
-    /** Terrain y 0 to 127 like the Nether, lava sea at 32, netherrack where {@code rock} says and air elsewhere. */
+    /** Terrain y 0 to 127 like the Nether, lava sea at 32, netherrack where {@code rock} says, lava where {@code lava} says and air elsewhere. */
     private static final class NetherTerrainGenerator extends FlatLevelSource {
         private final Rock rock;
+        private final Rock lava;
 
-        private NetherTerrainGenerator(FlatLevelGeneratorSettings settings, Rock rock) {
+        private NetherTerrainGenerator(FlatLevelGeneratorSettings settings, Rock rock, Rock lava) {
             super(settings);
             this.rock = rock;
+            this.lava = lava;
         }
 
         @Override
@@ -1716,7 +1801,8 @@ public class MslGameTests {
         public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState random) {
             BlockState[] states = new BlockState[128];
             for (int y = 0; y < 128; y++) {
-                states[y] = this.rock.at(x, y, z) ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState();
+                states[y] = this.rock.at(x, y, z) ? Blocks.NETHERRACK.defaultBlockState()
+                        : this.lava.at(x, y, z) ? Blocks.LAVA.defaultBlockState() : Blocks.AIR.defaultBlockState();
             }
             return new NoiseColumn(0, states);
         }
