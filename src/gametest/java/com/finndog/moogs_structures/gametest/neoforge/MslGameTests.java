@@ -1768,6 +1768,25 @@ public class MslGameTests {
             wrong.add("the set avoiding msl_test_disabled lost its chunk " + near[0] + ", " + near[1]);
         }
 
+        // A preset's stand-in that a mod turns off is no stand-in: nothing may lead to it. msl_test_replacing_preset
+        // replaces msl_test_replaced with msl_test_disabled.
+        Optional<ReplaceVanillaManager.PresetInfo> replacing = ReplaceVanillaManager.getPresets().stream()
+                .filter(p -> p.modid().equals("moogs_structures") && p.presetId().equals("msl_test_replacing_preset"))
+                .findFirst();
+        if (replacing.isEmpty()) {
+            wrong.add("msl_test_replacing_preset did not load");
+        } else {
+            boolean was = ReplaceVanillaManager.isPresetEnabled(replacing.get());
+            try {
+                ReplaceVanillaManager.setPresetEnabled(replacing.get(), true);
+                if (!com.finndog.moogs_structures.replacement.ReplacementAliases.forVanilla(id("msl_test_replaced")).isEmpty()) {
+                    wrong.add("searches, tags and spawns for msl_test_replaced lead to msl_test_disabled, which never starts");
+                }
+            } finally {
+                ReplaceVanillaManager.setPresetEnabled(replacing.get(), was);
+            }
+        }
+
         for (ResourceLocation other : List.of(id("msl_test_gated"), id("msl_test_avoided_a"), id("msl_test_partly_replaced"))) {
             if (ReplaceVanillaManager.disabledBy(other).isPresent()) {
                 wrong.add(other + " is turned off though no list names it");

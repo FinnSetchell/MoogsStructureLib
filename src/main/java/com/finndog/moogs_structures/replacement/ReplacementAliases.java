@@ -53,9 +53,11 @@ public final class ReplacementAliases {
                 .toList();
         // A structure that an active preset replaces never generates, so an alias pointing at it would
         // send searches, mob spawns and tags to nothing: MFR replaces MNS's mega fortress, so the mega
-        // fortress must not stand in for the vanilla fortress. Leaving these out also means no alias
+        // fortress must not stand in for the vanilla fortress (MFR now turns it off through "disables"). Leaving these out also means no alias
         // target has an alias of its own, which the lookups that re-enter with the replacement rely on.
-        Set<ResourceLocation> replaced = active.stream().map(Replacement::vanillaStructure).collect(Collectors.toSet());
+        Set<ResourceLocation> replaced = active.stream().map(Replacement::vanillaStructure).collect(Collectors.toCollection(java.util.HashSet::new));
+        // A structure a mod turns off for good never generates either.
+        replaced.addAll(ReplaceVanillaManager.disabledStructures());
 
         Map<ResourceLocation, List<Replacement>> byVanilla = new HashMap<>();
         Map<ResourceLocation, List<Replacement>> byReplacement = new HashMap<>();

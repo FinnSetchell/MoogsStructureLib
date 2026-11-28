@@ -166,6 +166,11 @@ public final class ReplaceVanillaManager {
         return loaderName != null ? loaderName : modid;
     }
 
+    /** Every structure some mod turns off for good. */
+    public static java.util.Set<ResourceLocation> disabledStructures() {
+        return java.util.Set.copyOf(DISABLED.keySet());
+    }
+
     /** The mod that always turns this structure off, if one lists it under "disables". */
     public static Optional<Disable> disabledBy(ResourceLocation structure) {
         return Optional.ofNullable(DISABLED.get(structure));
