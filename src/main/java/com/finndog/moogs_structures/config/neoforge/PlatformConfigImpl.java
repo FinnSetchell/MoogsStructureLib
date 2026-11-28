@@ -114,6 +114,27 @@ public class PlatformConfigImpl implements PlatformConfig {
                 .map(c -> c.getModInfo().getDisplayName())
                 .orElse(null);
     }
+
+    // NeoForge names a mod file's pack "mod/" + the comma-joined ids of the mods in that file.
+    @Override
+    public List<String> getPackModIds(String packId) {
+        if (!packId.startsWith("mod/")) return List.of();
+        List<String> out = new ArrayList<>();
+        for (String id : packId.substring("mod/".length()).split(",")) {
+            if (ModList.get().isLoaded(id)) out.add(id);
+        }
+        return out;
+    }
+
+    @Override
+    public boolean dependsOn(String modid, String dependency) {
+        return ModList.get().getModContainerById(modid)
+                .map(c -> c.getModInfo().getDependencies().stream()
+                        .anyMatch(d -> d.getModId().equals(dependency)
+                                && d.getType() != IModInfo.DependencyType.INCOMPATIBLE
+                                && d.getType() != IModInfo.DependencyType.DISCOURAGED))
+                .orElse(false);
+    }
 }
 
 //?}

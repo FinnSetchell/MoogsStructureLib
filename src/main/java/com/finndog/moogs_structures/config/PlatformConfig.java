@@ -43,4 +43,17 @@ public interface PlatformConfig {
 
     /** A mod's human-readable name from loader metadata, for the config screen group header. Null if unknown. */
     String getModName(String modid);
+
+    /**
+     * The mods whose jar a loaded pack comes from, read from the pack id each loader gives a mod's own
+     * pack. Empty for anything else: vanilla, world datapacks, server packs.
+     */
+    default List<String> getPackModIds(String packId) {
+        return List.of();
+    }
+
+    /** Whether a loaded mod's metadata lists {@code dependency} as a (required or optional) dependency. */
+    default boolean dependsOn(String modid, String dependency) {
+        return false;
+    }
 }

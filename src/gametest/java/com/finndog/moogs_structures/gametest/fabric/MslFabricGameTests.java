@@ -13,6 +13,15 @@ import net.minecraft.gametest.framework.GameTestHelper;
 *///?}
 
 import java.util.List;
+//? if >=26.3 {
+/*import com.finndog.moogs_structures.compat.LegacyDataUpgrader;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import java.util.ArrayList;
+*///?}
 
 /**
  * MSL's game tests on Fabric, registered by this dev-only mod's {@code fabric-gametest} entrypoint and run with
@@ -37,6 +46,33 @@ public class MslFabricGameTests {
     public void spawnerMobsKeepTheirNbt(GameTestHelper helper) {
         finish(helper, SpawnerMobNbtCheck.run(helper));
     }
+
+    // 26.3 rewrites pre-26.3 data on the fly only for MSL and the mods that depend on it. The same old loot table from
+    // any other pack (vanilla, another mod, a world datapack) must come back exactly as written.
+    //? if >=26.3 {
+    /*@GameTest(structure = "moogs_structures:msl_arena", maxTicks = 100)
+    public void onlyMoogDataIsUpgraded(GameTestHelper helper) {
+        String old = "{\"pools\":[{\"rolls\":1,\"entries\":[{\"type\":\"minecraft:item\",\"name\":\"minecraft:stone\","
+                + "\"functions\":[{\"function\":\"minecraft:set_count\",\"count\":{\"min\":1,\"max\":3}}]}],"
+                + "\"conditions\":[{\"condition\":\"minecraft:block_state_property\",\"block\":\"minecraft:oak_door\","
+                + "\"properties\":{\"half\":\"lower\"}}]}]}";
+        ResourceKey<?> key = ResourceKey.create(Registries.LOOT_TABLE, Identifier.fromNamespaceAndPath("other_mod", "blocks/door"));
+        List<String> wrong = new ArrayList<>();
+        // fabric-api and minecraft are mods that don't depend on MSL; the rest are not mod packs at all.
+        for (String pack : List.of("vanilla", "fabric-api", "minecraft", "file/old_pack.zip", "server", "no_such_mod")) {
+            JsonElement json = JsonParser.parseString(old);
+            JsonElement out = LegacyDataUpgrader.upgrade(key, json, pack);
+            if (LegacyDataUpgrader.isMoogPack(pack)) wrong.add("'" + pack + "' counted as a Moog pack");
+            if (!out.equals(JsonParser.parseString(old))) wrong.add("'" + pack + "' was rewritten: " + out);
+        }
+        for (String pack : List.of("moogs_structures", "moogs_structures_gametest")) {
+            JsonElement out = LegacyDataUpgrader.upgrade(key, JsonParser.parseString(old), pack);
+            if (!LegacyDataUpgrader.isMoogPack(pack)) wrong.add("'" + pack + "' not counted as a Moog pack");
+            if (out.equals(JsonParser.parseString(old))) wrong.add("'" + pack + "' was not upgraded");
+        }
+        finish(helper, wrong);
+    }
+    *///?}
 
     private static void finish(GameTestHelper helper, List<String> wrong) {
         if (wrong.isEmpty()) {

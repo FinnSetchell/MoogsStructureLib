@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
  * Every data-driven registry element - worldgen at world load, loot tables and predicates on reload -
  * comes through {@code PendingRegistration.loadFromResource}, which parses the file to a JsonElement
  * and hands it to the codec. Rewriting the element between those two steps is the one place that
- * covers all of them, with the registry key in hand to scope the rewrite.
+ * covers all of them, with the registry key and the source pack in hand to scope the rewrite.
  ^/
 @Mixin(targets = "net.minecraft.resources.RegistryLoadTask$PendingRegistration")
 public class RegistryLoadTaskMixin {
@@ -27,7 +27,7 @@ public class RegistryLoadTaskMixin {
     )
     private static JsonElement moogs_structures_upgradeLegacyData(JsonElement json, Decoder<?> decoder, RegistryOps<JsonElement> ops,
                                                                   ResourceKey<?> elementKey, Resource resource) {
-        return LegacyDataUpgrader.upgrade(elementKey, json);
+        return LegacyDataUpgrader.upgrade(elementKey, json, resource.sourcePackId());
     }
 }
 
