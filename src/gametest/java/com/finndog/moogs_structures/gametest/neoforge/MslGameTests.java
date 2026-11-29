@@ -1931,6 +1931,24 @@ public class MslGameTests {
             } finally {
                 ReplaceVanillaManager.setPresetEnabled(replacing.get(), was);
             }
+            // It still replaces msl_test_replaced, so the config screen keeps its switch.
+            if (ReplaceVanillaManager.presetTurnedOffBy(replacing.get()).isPresent()) {
+                wrong.add("msl_test_replacing_preset shows as turned off though one of its replacements still works");
+            }
+        }
+
+        // A preset whose every stand-in is turned off can do nothing, so the config screen names the mod instead of a
+        // switch. A preset with no stand-in at all only cancels, which still works.
+        Optional<ReplaceVanillaManager.PresetInfo> dead = ReplaceVanillaManager.getPresets().stream()
+                .filter(p -> p.modid().equals("moogs_structures") && p.presetId().equals("msl_test_dead_preset"))
+                .findFirst();
+        if (dead.isEmpty()) {
+            wrong.add("msl_test_dead_preset did not load");
+        } else if (!ReplaceVanillaManager.presetTurnedOffBy(dead.get()).map(d -> d.modid().equals("moogs_structures")).orElse(false)) {
+            wrong.add("msl_test_dead_preset does not show as turned off by MSL's test manifest, though its only stand-in is off");
+        }
+        if (testPreset().flatMap(ReplaceVanillaManager::presetTurnedOffBy).isPresent()) {
+            wrong.add("msl_test_preset shows as turned off though it names no stand-in");
         }
 
         for (ResourceLocation other : List.of(id("msl_test_gated"), id("msl_test_avoided_a"), id("msl_test_partly_replaced"))) {

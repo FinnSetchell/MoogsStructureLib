@@ -215,7 +215,29 @@ public final class ReplaceVanillaManager {
      */
     public static boolean isActive(Replacement replacement) {
         return MslConfig.get().presetEnabled(replacement.modid(), replacement.presetId(), replacement.defaultEnabled())
-                && (replacement.replacementStructure() == null || !DISABLED.containsKey(replacement.replacementStructure()));
+                && standInTurnedOffBy(replacement).isEmpty();
+    }
+
+    /** The mod that turns this replacement's stand-in off, if one does. A replacement with no stand-in has none. */
+    private static Optional<Disable> standInTurnedOffBy(Replacement replacement) {
+        return replacement.replacementStructure() == null ? Optional.empty() : disabledBy(replacement.replacementStructure());
+    }
+
+    /**
+     * The mod that turns off the stand-in of every replacement in this preset, when one does. Such a preset can do
+     * nothing whether it is on or off, so the config screen shows it as turned off instead of offering a switch (with
+     * MNS and MFR both installed, MNS's fortress preset). When the stand-ins are turned off by more than one mod, the
+     * first in the fixed replacement order is named.
+     */
+    public static Optional<Disable> presetTurnedOffBy(PresetInfo preset) {
+        Optional<Disable> first = Optional.empty();
+        for (Replacement r : getReplacements()) {
+            if (!r.modid().equals(preset.modid()) || !r.presetId().equals(preset.presetId())) continue;
+            Optional<Disable> by = standInTurnedOffBy(r);
+            if (by.isEmpty()) return Optional.empty();
+            if (first.isEmpty()) first = by;
+        }
+        return first;
     }
 
     /** Every parsed replacement, enabled or not, in a fixed order, for the alias table to filter. */
