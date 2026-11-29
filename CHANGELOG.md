@@ -18,6 +18,7 @@
 - Mods can now have some structures appear only while they replace a vanilla structure, or only while they don't
 - Nether structures can sit on the lowest of their corners, like Overworld ones
 - Mods can now keep caves from cutting away the ground under their structures, so buildings no longer float over a cave
+- Mods can now turn off another mod's structure for good, so the two never generate in the same world
 
 ### Fixed
 - The Forge version now loads on Minecraft 1.21.5 to 1.21.8 and 26.1
@@ -51,6 +52,8 @@
 - Tall Nether structures no longer break through the bedrock roof
 - Structures that carve out the ground around them no longer leave holes in the Nether's bedrock roof
 - Worlds can be created and opened again on Minecraft 26.3 alongside mods that still ship older loot tables, such as Alloyed
+- A structure that another mod replaces no longer keeps other structures away from where it would have generated
+- Support pillars under structures no longer replace brewing stands and skulls in their way
 
 ---
 
