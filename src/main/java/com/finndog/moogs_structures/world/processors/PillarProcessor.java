@@ -45,7 +45,7 @@ import java.util.stream.Collectors;
 
 /**
  * Extends a pillar downward (default) from a trigger marker block, replacing any non-occluding
- * blocks (air, lava/water, plants, etc.) until it hits solid ground or bedrock.
+ * blocks (air, lava/water, plants, etc.) until it hits solid ground, bedrock or a block with a block entity.
  * Ported from RepurposedStructures' PillarProcessor (TelepathicGrunt) to MSL.
  */
 //? if <26.2 {
@@ -171,8 +171,11 @@ public class PillarProcessor extends StructureProcessor {
 
             // Creates the pillars in the world that replaces air and liquids.
             // Start checking from the block in the pillar's own direction (below for DOWN, above for UP).
+            // A block with a block entity (a brewing stand, a skull, a chest another piece placed) stops the
+            // pillar: it is written straight into the chunk, which would leave that block entity behind.
             BlockState currentBlock = levelReader.getBlockState(worldPos.relative(direction));
             while(((forcePlacement && currentBlock.getBlock().defaultDestroyTime() >= 0) || !currentBlock.canOcclude()) &&
+                !currentBlock.hasBlockEntity() &&
                 (forcePlacement || currentPos.getY() >= terrainY) &&
                 !levelReader.isOutsideBuildHeight(currentPos.getY()) &&
                 currentPos.closerThan(worldPos, pillarLength)
