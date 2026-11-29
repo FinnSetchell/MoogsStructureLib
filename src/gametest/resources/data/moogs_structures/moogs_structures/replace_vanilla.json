@@ -32,6 +32,19 @@
           "replacement_structure": "moogs_structures:msl_test_disabled"
         }
       ]
+    },
+    {
+      "id": "msl_test_dead_preset",
+      "name": "MSL Test Dead Preset",
+      "description": "Only in MSL's game tests: its only stand-in is one the manifest turns off, so it can never do anything and the config screen shows it as turned off.",
+      "default_enabled": false,
+      "replacements": [
+        {
+          "vanilla_key": "msl_test_dead",
+          "vanilla_structure": "moogs_structures:msl_test_no_such_structure",
+          "replacement_structure": "moogs_structures:msl_test_disabled"
+        }
+      ]
     }
   ]
 }
