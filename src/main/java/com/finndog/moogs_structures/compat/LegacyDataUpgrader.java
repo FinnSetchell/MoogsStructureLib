@@ -92,7 +92,7 @@ public final class LegacyDataUpgrader {
         return MOOG_PACKS.computeIfAbsent(packId, id -> {
             PlatformConfig platform = PlatformConfig.INSTANCE;
             for (String modid : platform.getPackModIds(id)) {
-                if (modid.equals(MoogsStructuresCommon.MODID) || platform.dependsOn(modid, MoogsStructuresCommon.MODID)) return true;
+                if (platform.isMslOrDependent(modid)) return true;
             }
             return false;
         });
