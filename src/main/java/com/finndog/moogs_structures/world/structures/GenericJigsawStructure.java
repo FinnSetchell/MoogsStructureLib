@@ -58,6 +58,7 @@ import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 //? if >=1.21.1 {
@@ -278,6 +279,25 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
      */
     public int rowsKeptFromCarvers() {
         return this.protectFromCarvers.orElse(-1);
+    }
+
+    /**
+     * The start's box, which decides the chunks that find this structure. Like the game does for its own terrain
+     * adaptation, it reaches as far as MSL's ground around the pieces: the carver guard's skirt, and on 1.20 to 1.20.4
+     * the encapsulate shell. Otherwise those stop at the first chunk past the pieces in a flat wall.
+     */
+    @Override
+    public BoundingBox adjustBoundingBox(BoundingBox box) {
+        if (this.terrainAdaptation() != TerrainAdjustment.NONE) {
+            return super.adjustBoundingBox(box);
+        }
+        int reach = this.protectFromCarvers.isPresent() ? CarverGuard.REACH : 0;
+        //? if <1.21.1 {
+        /*if (this.encapsulateBackport) {
+            reach = EncapsulateBackport.REACH;
+        }
+        *///?}
+        return reach > 0 ? box.inflatedBy(reach) : box;
     }
 
     /**

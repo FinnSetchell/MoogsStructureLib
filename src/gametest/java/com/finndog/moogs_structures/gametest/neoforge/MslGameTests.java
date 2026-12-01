@@ -1470,6 +1470,16 @@ public class MslGameTests {
             if (CarverGuard.from(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), List.of(plain)) != null) {
                 wrong.add("a guard for a structure without protect_from_carvers");
             }
+            // A chunk finds structures only through the start's box, so the box reaches as far as the skirt does.
+            // Without that a skirt crossing into a chunk past the pieces' box stops there in a flat wall.
+            BoundingBox start = kept.getBoundingBox();
+            BoundingBox pieces = kept.getPieces().get(0).getBoundingBox();
+            if (start.minX() > pieces.minX() - CarverGuard.REACH || start.maxZ() < pieces.maxZ() + CarverGuard.REACH) {
+                wrong.add("the start's box " + start + " doesn't reach the skirt " + CarverGuard.REACH + " blocks past " + pieces);
+            }
+            if (!plain.getBoundingBox().equals(plain.getPieces().get(0).getBoundingBox())) {
+                wrong.add("a structure without protect_from_carvers or terrain adaptation has a wider box than its piece");
+            }
         }
         if (!((GenericJigsawStructure) decode(helper, generic("\"protect_from_carvers\":0"))).keepsAnythingFromCarvers()) {
             wrong.add("the overworld type with protect_from_carvers 0 keeps nothing");
