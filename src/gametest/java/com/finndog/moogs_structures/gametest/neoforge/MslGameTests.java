@@ -218,6 +218,7 @@ public class MslGameTests {
         tests.put("super_exclusion_zone_avoids_several_sets", MslGameTests::superExclusionZoneAvoidsSeveralSets);
         tests.put("replaced_set_pushes_nothing_away", MslGameTests::replacedSetPushesNothingAway);
         tests.put("disabled_structure_is_turned_off", MslGameTests::disabledStructureIsTurnedOff);
+        tests.put("presets_of_absent_mods_are_kept", MslGameTests::presetsOfAbsentModsAreKept);
         tests.put("disables_reach_only_msl_structures", MslGameTests::disablesReachOnlyMslStructures);
         tests.put("disabled_id_matching_nothing_is_harmless", MslGameTests::disabledIdMatchingNothingIsHarmless);
         tests.put("locate_names_the_mod_that_turned_it_off", MslGameTests::locateNamesTheModThatTurnedItOff);
@@ -1934,6 +1935,39 @@ public class MslGameTests {
             if (ReplaceVanillaManager.disabledBy(other).isPresent()) {
                 wrong.add(other + " is turned off though no list names it");
             }
+        }
+        finish(helper, wrong);
+    }
+
+    /**
+     * A preset choice for a mod that isn't installed this launch stays in the config file, so it still holds when the mod
+     * comes back. The config is loaded once from a scratch folder and then reloaded from the real one.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void presetsOfAbsentModsAreKept(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        try {
+            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("msl-config-test");
+            java.nio.file.Path file = dir.resolve("moogs_structures.json");
+            java.nio.file.Files.writeString(file, "{\"presets\":{\"msl_test_absent_mod\":{\"replace_it\":false},"
+                    + "\"moogs_structures\":{\"msl_test_preset\":true}}}");
+            MslConfig.get().loadAndSync(dir, Map.of("moogs_structures", Map.of("msl_test_preset", false)));
+            if (MslConfig.get().presetEnabled("msl_test_absent_mod", "replace_it", true)) {
+                wrong.add("the absent mod's preset choice was forgotten on load");
+            }
+            if (!MslConfig.get().presetEnabled("moogs_structures", "msl_test_preset", false)) {
+                wrong.add("an installed mod's stored choice was not read");
+            }
+            String written = java.nio.file.Files.readString(file);
+            if (!written.contains("msl_test_absent_mod")) {
+                wrong.add("the absent mod's preset choice was dropped from the file");
+            }
+        } catch (java.io.IOException e) {
+            wrong.add("couldn't use a scratch config folder: " + e);
+        } finally {
+            ReplaceVanillaManager.reloadConfig();
         }
         finish(helper, wrong);
     }

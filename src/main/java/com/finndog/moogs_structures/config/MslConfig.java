@@ -73,15 +73,15 @@ public final class MslConfig {
         this.file = configDir.resolve(FILE_NAME);
         Stored stored = readStored(file);
 
+        // Every stored choice stays, also for a mod that isn't installed this launch, so it still holds when the mod is
+        // back. Presets found in installed mods that have no stored choice get their default.
         Map<String, Map<String, Boolean>> mergedPresets = new TreeMap<>();
+        stored.presets.forEach((mod, choices) -> mergedPresets.put(mod, new TreeMap<>(choices)));
         for (Map.Entry<String, Map<String, Boolean>> mod : discoveredPresets.entrySet()) {
-            Map<String, Boolean> storedForMod = stored.presets.getOrDefault(mod.getKey(), Map.of());
-            Map<String, Boolean> out = new TreeMap<>();
-            for (Map.Entry<String, Boolean> preset : mod.getValue().entrySet()) {
-                out.put(preset.getKey(), storedForMod.getOrDefault(preset.getKey(), preset.getValue()));
-            }
-            if (!out.isEmpty()) mergedPresets.put(mod.getKey(), out);
+            Map<String, Boolean> out = mergedPresets.computeIfAbsent(mod.getKey(), k -> new TreeMap<>());
+            mod.getValue().forEach(out::putIfAbsent);
         }
+        mergedPresets.values().removeIf(Map::isEmpty);
 
         this.presets = mergedPresets;
         this.universalFrequency = stored.universalFrequency;
