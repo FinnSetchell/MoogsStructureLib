@@ -197,11 +197,14 @@ public final class GeneralUtils {
         return chunkGenerator.getMinY() + chunkGenerator.getGenDepth();
     }
 
+    /** How many rows at the top of a dimension with a roof the bedrock roof fills: y 123 to 127 in the Nether. */
+    public static final int ROOF_ROWS = 5;
+
     /**
-     * How far under the top of the terrain a structure stays in a dimension with a roof. The Nether's bedrock roof
-     * fills its top five layers (y 123 to 127), so a structure's top stays at y 122 or lower.
+     * How far under the top of the terrain a structure stays in a dimension with a roof: under the roof's rows, so in
+     * the Nether a structure's top stays at y 122 or lower.
      */
-    public static final int ROOF_MARGIN = 6;
+    public static final int ROOF_MARGIN = ROOF_ROWS + 1;
 
     /**
      * Whether the terrain is closed at the top, like the Nether under its bedrock roof. The End and the Overworld are
