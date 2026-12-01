@@ -11,6 +11,8 @@ import net.minecraft.util.datafix.DataFixers;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Brings mob NBT that a processor writes from JSON up to the running Minecraft's format.
@@ -32,6 +34,8 @@ public final class MobNbtUpgrader {
      * version added here before a mod can declare it (the running version itself always works).
      */
     private static final Map<String, Integer> DATA_VERSIONS = new LinkedHashMap<>();
+    /** Each mob and version whose upgrade failed and was logged, so worldgen threads log each once. */
+    private static final Set<String> REPORTED_FAILURES = ConcurrentHashMap.newKeySet();
 
     static {
         DATA_VERSIONS.put("1.20", 3463);
@@ -99,11 +103,20 @@ public final class MobNbtUpgrader {
                     && list.get(0) instanceof CompoundTag upgradedHolder && upgradedHolder.get("nbt") instanceof CompoundTag upgradedMob) {
                 return upgradedMob;
             }
-            MoogsStructuresCommon.LOGGER.error("Moog's Structure Lib: upgrading mob NBT from {} lost the mob, keeping {}", from.name(), mob);
+            if (firstFailure(mob, from)) {
+                MoogsStructuresCommon.LOGGER.error("Moog's Structure Lib: upgrading mob NBT from {} lost the mob, keeping {}", from.name(), mob);
+            }
         } catch (RuntimeException e) {
-            MoogsStructuresCommon.LOGGER.error("Moog's Structure Lib: couldn't upgrade mob NBT from {}, keeping {}", from.name(), mob, e);
+            if (firstFailure(mob, from)) {
+                MoogsStructuresCommon.LOGGER.error("Moog's Structure Lib: couldn't upgrade mob NBT from {}, keeping {}", from.name(), mob, e);
+            }
         }
         return mob;
+    }
+
+    /** True the first time this mob's NBT from this version fails, so a spawner placed many times logs it once. */
+    private static boolean firstFailure(CompoundTag mob, NbtVersion from) {
+        return REPORTED_FAILURES.add(from.name() + " " + mob);
     }
 
     /** Upgrades each mob a trial spawner config spawns ({@code spawn_potentials[].data.entity}), in place. */
