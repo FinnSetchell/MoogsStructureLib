@@ -26,9 +26,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelReader;
-//? if >=1.21.5 {
-/*import net.minecraft.world.level.block.Block;
-*///?}
+import net.minecraft.world.level.LevelWriter;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -44,8 +43,10 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * Extends a pillar downward (default) from a trigger marker block, replacing any non-occluding
- * blocks (air, lava/water, plants, etc.) until it hits solid ground, bedrock or a block with a block entity.
+ * Extends a pillar downward (default) from a trigger marker block through the space vanilla lets a block be
+ * placed into (air, water, lava, grass, roots, snow layers...), stopping at the first block that isn't.
+ * With forced_placement it replaces any breakable block instead. Each block goes through the level's own
+ * setter, so a replaced block's block entity goes with it.
  * Ported from RepurposedStructures' PillarProcessor (TelepathicGrunt) to MSL.
  */
 //? if <26.2 {
@@ -156,6 +157,11 @@ public class PillarProcessor extends StructureProcessor {
                 return getReturnBlock(worldPos, originalReplacementState);
             }
 
+            // Structure placement always passes a level it can write to; anything else gets no pillar.
+            if(!(levelReader instanceof LevelWriter levelWriter)) {
+                return getReturnBlock(worldPos, originalReplacementState);
+            }
+
             int terrainY = Integer.MIN_VALUE;
             if(direction == Direction.DOWN && !forcePlacement) {
                 terrainY = GeneralUtils.getFirstLandYFromPos(levelReader, worldPos);
@@ -169,13 +175,11 @@ public class PillarProcessor extends StructureProcessor {
                 }
             }
 
-            // Creates the pillars in the world that replaces air and liquids.
-            // Start checking from the block in the pillar's own direction (below for DOWN, above for UP).
-            // A block with a block entity (a brewing stand, a skull, a chest another piece placed) stops the
-            // pillar: it is written straight into the chunk, which would leave that block entity behind.
+            // Creates the pillar through replaceable space (air, liquids, grass...), or through anything
+            // breakable when forced. Start checking from the block in the pillar's own direction (below for
+            // DOWN, above for UP).
             BlockState currentBlock = levelReader.getBlockState(worldPos.relative(direction));
-            while(((forcePlacement && currentBlock.getBlock().defaultDestroyTime() >= 0) || !currentBlock.canOcclude()) &&
-                !currentBlock.hasBlockEntity() &&
+            while((currentBlock.canBeReplaced() || (forcePlacement && currentBlock.getBlock().defaultDestroyTime() >= 0)) &&
                 (forcePlacement || currentPos.getY() >= terrainY) &&
                 !levelReader.isOutsideBuildHeight(currentPos.getY()) &&
                 currentPos.closerThan(worldPos, pillarLength)
@@ -210,16 +214,10 @@ public class PillarProcessor extends StructureProcessor {
 
                 //? if <26.2 {
                 if(newPillarState2 != null) {
-                //?}
-                    //? if <1.21.5 {
-                    levelReader.getChunk(currentPos).setBlockState(currentPos, newPillarState2.state(), false);
-                    //?}
-                    //? if >=1.21.5 <26.2 {
-                    /*levelReader.getChunk(currentPos).setBlockState(currentPos, newPillarState2.state(), Block.UPDATE_CLIENTS);
-                    *///?}
-                //? if >=26.2 {
+                    levelWriter.setBlock(currentPos.immutable(), newPillarState2.state(), Block.UPDATE_CLIENTS);
+                //?} else {
                 /*if(newPillarState != null) {
-                    levelReader.getChunk(currentPos).setBlockState(currentPos, newPillarState.state(), Block.UPDATE_CLIENTS);
+                    levelWriter.setBlock(currentPos.immutable(), newPillarState.state(), Block.UPDATE_CLIENTS);
                 *///?}
                 }
 
