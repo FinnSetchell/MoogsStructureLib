@@ -79,7 +79,7 @@ public final class MoogsStructuresConfigScreen {
             entries.add(eb.startIntSlider(Component.translatable("moogs_structures.config.all_of_mod", group.modName()), toPercent(MslConfig.get().getModFrequency(group.modid())), 25, 400)
                     .setDefaultValue(100)
                     .setTextGetter(MoogsStructuresConfigScreen::multiplierLabel)
-                    .setTooltip(ConfigTooltips.wrap(Component.translatable("moogs_structures.config.mod_frequency.tooltip", group.modName())))
+                    .setTooltip(ConfigTooltips.wrap(Component.translatable("moogs_structures.config.mod_frequency.tooltip")))
                     .setSaveConsumer(v -> { if (v != toPercent(MslConfig.get().getModFrequency(group.modid()))) MslConfig.get().setModFrequencyAndSave(group.modid(), v / 100.0); })
                     .build());
             for (StructureListManager.StructureEntry s : group.structures()) {
