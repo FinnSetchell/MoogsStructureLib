@@ -192,7 +192,8 @@ public class MslGameTests {
         tests.put("rail_rotation_every_shape", MslGameTests::railRotationEveryShape);
         tests.put("follow_floor_onto_a_step", MslGameTests::followFloorOntoAStep);
         tests.put("pillar_down_to_ground", MslGameTests::pillarDownToGround);
-        tests.put("pillar_stops_at_block_entities", MslGameTests::pillarStopsAtBlockEntities);
+        tests.put("pillar_fills_only_replaceable_space", MslGameTests::pillarFillsOnlyReplaceableSpace);
+        tests.put("pillar_forced_replaces_cleanly", MslGameTests::pillarForcedReplacesCleanly);
         tests.put("rail_slope_towards_higher_ground", MslGameTests::railSlopeTowardsHigherGround);
         tests.put("jigsaw_joint_rules", MslGameTests::jigsawJointRules);
         tests.put("box_octree_matches_every_box", MslGameTests::boxOctreeMatchesEveryBox);
@@ -478,13 +479,14 @@ public class MslGameTests {
     }
 
     /**
-     * pillar_processor: a pillar running down onto a brewing stand, or up onto a skull, stops short of it, so
-     * neither block (nor its block entity) is replaced. Glass in its way is still replaced.
+     * pillar_processor: a pillar fills only space a block could be placed into. Running down it fills lava, air and
+     * a fern down to the ground, and stops on a brewing stand, a glass pane, a chain or a poppy in its way; running up
+     * it stops under a skull. Whatever stopped it is left as it was.
      */
     //? if <1.21.5 {
     @GameTest(templateNamespace = "moogs_structures", template = ARENA)
     //?}
-    public static void pillarStopsAtBlockEntities(GameTestHelper helper) {
+    public static void pillarFillsOnlyReplaceableSpace(GameTestHelper helper) {
         List<String> wrong = new ArrayList<>();
         ground(helper, 1);
         helper.setBlock(new BlockPos(1, 12, 1), Blocks.POLISHED_ANDESITE.defaultBlockState());
@@ -498,37 +500,96 @@ public class MslGameTests {
         StructureProcessor up = processor(helper, "{\"processor_type\":\"moogs_structures:pillar_processor\",\"direction\":\"up\",\"pillar_length\":8,"
                 + "\"pillar_trigger_and_replacements\":[{\"trigger\":" + state("minecraft:polished_diorite") + ",\"replacement\":" + state("minecraft:stone_bricks") + "}]}");
 
-        // Down onto a brewing stand standing on the ground.
-        helper.setBlock(new BlockPos(6, 2, 6), Blocks.BREWING_STAND.defaultBlockState());
-        place(helper, trigger, new BlockPos(6, 8, 6), new StructurePlaceSettings().addProcessor(down));
-        if (!helper.getBlockState(new BlockPos(6, 2, 6)).is(Blocks.BREWING_STAND) || helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(6, 2, 6))) == null) {
-            wrong.add("the brewing stand under the pillar became " + helper.getBlockState(new BlockPos(6, 2, 6)).getBlock());
+        // Down through two blocks of lava, then air, to the ground.
+        helper.setBlock(new BlockPos(2, 2, 2), Blocks.LAVA.defaultBlockState());
+        helper.setBlock(new BlockPos(2, 3, 2), Blocks.LAVA.defaultBlockState());
+        place(helper, trigger, new BlockPos(2, 8, 2), new StructurePlaceSettings().addProcessor(down));
+        int throughLava = count(helper, new BlockPos(2, 2, 2), new BlockPos(2, 8, 2), Blocks.STONE_BRICKS);
+        if (throughLava != 7) {
+            wrong.add(throughLava + " stone bricks from the trigger down through the lava to the ground, not 7");
         }
-        int overStand = count(helper, new BlockPos(6, 3, 6), new BlockPos(6, 8, 6), Blocks.STONE_BRICKS);
-        if (overStand != 6) {
-            wrong.add(overStand + " stone bricks from the trigger down to the brewing stand, not 6");
+
+        // Down through a fern to the dirt it grows on.
+        helper.setBlock(new BlockPos(6, 1, 2), Blocks.DIRT.defaultBlockState());
+        helper.setBlock(new BlockPos(6, 2, 2), Blocks.FERN.defaultBlockState());
+        place(helper, trigger, new BlockPos(6, 8, 2), new StructurePlaceSettings().addProcessor(down));
+        int throughFern = count(helper, new BlockPos(6, 2, 2), new BlockPos(6, 8, 2), Blocks.STONE_BRICKS);
+        if (throughFern != 7 || !helper.getBlockState(new BlockPos(6, 1, 2)).is(Blocks.DIRT)) {
+            wrong.add(throughFern + " stone bricks from the trigger down through the fern to the dirt (want 7), and the dirt became "
+                    + helper.getBlockState(new BlockPos(6, 1, 2)).getBlock());
+        }
+
+        // Down onto blocks it can't replace, each on dirt so the poppy stays put: the pillar ends just above each.
+        //? if >=1.21.9 {
+        /*Block chain = Blocks.IRON_CHAIN;
+        *///?} else {
+        Block chain = Blocks.CHAIN;
+        //?}
+        Block[] stops = {Blocks.BREWING_STAND, Blocks.GLASS_PANE, chain, Blocks.POPPY};
+        for (int i = 0; i < stops.length; i++) {
+            int x = 2 + 4 * i;
+            helper.setBlock(new BlockPos(x, 1, 10), Blocks.DIRT.defaultBlockState());
+            helper.setBlock(new BlockPos(x, 2, 10), stops[i].defaultBlockState());
+            place(helper, trigger, new BlockPos(x, 8, 10), new StructurePlaceSettings().addProcessor(down));
+            if (!helper.getBlockState(new BlockPos(x, 2, 10)).is(stops[i])) {
+                wrong.add("the " + stops[i] + " under the pillar became " + helper.getBlockState(new BlockPos(x, 2, 10)).getBlock());
+            }
+            int over = count(helper, new BlockPos(x, 3, 10), new BlockPos(x, 8, 10), Blocks.STONE_BRICKS);
+            if (over != 6) {
+                wrong.add(over + " stone bricks from the trigger down to the " + stops[i] + ", not 6");
+            }
+        }
+        if (helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(2, 2, 10))) == null) {
+            wrong.add("the brewing stand under the pillar lost its block entity");
         }
 
         // Up onto a skull hanging from a ceiling.
-        helper.setBlock(new BlockPos(14, 11, 6), Blocks.STONE.defaultBlockState());
-        helper.setBlock(new BlockPos(14, 10, 6), Blocks.SKELETON_SKULL.defaultBlockState());
-        place(helper, upTrigger, new BlockPos(14, 6, 6), new StructurePlaceSettings().addProcessor(up));
-        if (!helper.getBlockState(new BlockPos(14, 10, 6)).is(Blocks.SKELETON_SKULL) || helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(14, 10, 6))) == null) {
-            wrong.add("the skull over the pillar became " + helper.getBlockState(new BlockPos(14, 10, 6)).getBlock());
+        helper.setBlock(new BlockPos(18, 11, 18), Blocks.STONE.defaultBlockState());
+        helper.setBlock(new BlockPos(18, 10, 18), Blocks.SKELETON_SKULL.defaultBlockState());
+        place(helper, upTrigger, new BlockPos(18, 6, 18), new StructurePlaceSettings().addProcessor(up));
+        if (!helper.getBlockState(new BlockPos(18, 10, 18)).is(Blocks.SKELETON_SKULL) || helper.getLevel().getBlockEntity(helper.absolutePos(new BlockPos(18, 10, 18))) == null) {
+            wrong.add("the skull over the pillar became " + helper.getBlockState(new BlockPos(18, 10, 18)).getBlock());
         }
-        int underSkull = count(helper, new BlockPos(14, 6, 6), new BlockPos(14, 9, 6), Blocks.STONE_BRICKS);
+        int underSkull = count(helper, new BlockPos(18, 6, 18), new BlockPos(18, 9, 18), Blocks.STONE_BRICKS);
         if (underSkull != 4) {
             wrong.add(underSkull + " stone bricks from the trigger up to the skull, not 4");
         }
-
-        // Down onto glass on the ground (no block entity, lets light through): the glass is still replaced.
-        helper.setBlock(new BlockPos(18, 2, 18), Blocks.GLASS.defaultBlockState());
-        place(helper, trigger, new BlockPos(18, 8, 18), new StructurePlaceSettings().addProcessor(down));
-        int throughGlass = count(helper, new BlockPos(18, 2, 18), new BlockPos(18, 8, 18), Blocks.STONE_BRICKS);
-        if (throughGlass != 7) {
-            wrong.add(throughGlass + " stone bricks from the trigger down through the glass to the ground, not 7");
-        }
         finish(helper, wrong);
+    }
+
+    /**
+     * pillar_processor with forced_placement: a six-block pillar runs straight through a brewing stand in its way,
+     * and the stand goes completely: no block entity is left behind, and a tick later it is no longer a villager's
+     * job site either (that only clears when the pillar writes through the level rather than into the chunk).
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void pillarForcedReplacesCleanly(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        ground(helper, 1);
+        helper.setBlock(new BlockPos(1, 12, 1), Blocks.POLISHED_ANDESITE.defaultBlockState());
+        StructureTemplate trigger = capture(helper, new BlockPos(1, 12, 1), new Vec3i(1, 1, 1));
+        helper.setBlock(new BlockPos(1, 12, 1), Blocks.AIR.defaultBlockState());
+        StructureProcessor forced = processor(helper, "{\"processor_type\":\"moogs_structures:pillar_processor\",\"forced_placement\":true,\"pillar_length\":6,"
+                + "\"pillar_trigger_and_replacements\":[{\"trigger\":" + state("minecraft:polished_andesite") + ",\"replacement\":" + state("minecraft:stone_bricks") + "}]}");
+        BlockPos stand = new BlockPos(6, 5, 6);
+        helper.setBlock(stand, Blocks.BREWING_STAND.defaultBlockState());
+        place(helper, trigger, new BlockPos(6, 8, 6), new StructurePlaceSettings().addProcessor(forced));
+        int bricks = count(helper, new BlockPos(6, 3, 6), new BlockPos(6, 8, 6), Blocks.STONE_BRICKS);
+        if (bricks != 6) {
+            wrong.add(bricks + " stone bricks in the forced pillar, not 6");
+        }
+        if (helper.getLevel().getBlockEntity(helper.absolutePos(stand)) != null) {
+            wrong.add("a block entity was left where the brewing stand was");
+        }
+        // The level hands job-site changes to the server's next task, so look a moment later.
+        helper.runAfterDelay(2, () -> {
+            if (helper.getLevel().getPoiManager().getType(helper.absolutePos(stand)).isPresent()) {
+                wrong.add("the replaced brewing stand is still a job site");
+            }
+            finish(helper, wrong);
+        });
     }
 
     /**

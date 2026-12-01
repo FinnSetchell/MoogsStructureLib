@@ -63,7 +63,7 @@
 - Structures that carve out the ground around them no longer leave holes in the Nether's bedrock roof
 - Worlds can be created and opened again on Minecraft 26.3 alongside mods that still ship older loot tables, such as Alloyed
 - A structure that another mod replaces no longer keeps other structures away from where it would have generated
-- Support pillars under structures no longer replace brewing stands and skulls in their way
+- Support pillars under structures now only fill open space
 
 ---
 
