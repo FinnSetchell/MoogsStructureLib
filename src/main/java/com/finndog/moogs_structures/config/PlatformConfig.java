@@ -1,5 +1,6 @@
 package com.finndog.moogs_structures.config;
 
+import com.finndog.moogs_structures.MoogsStructuresCommon;
 //? if <26.1.2 {
 import com.finndog.moogs_structures.platform.Services;
 //?}
@@ -55,5 +56,10 @@ public interface PlatformConfig {
     /** Whether a loaded mod's metadata lists {@code dependency} as a (required or optional) dependency. */
     default boolean dependsOn(String modid, String dependency) {
         return false;
+    }
+
+    /** Whether the mod is MSL or a loaded mod that depends on it: the mods whose structures and data MSL may change. */
+    default boolean isMslOrDependent(String modid) {
+        return modid.equals(MoogsStructuresCommon.MODID) || dependsOn(modid, MoogsStructuresCommon.MODID);
     }
 }

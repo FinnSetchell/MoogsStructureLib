@@ -28,7 +28,7 @@
 - Mods can now have some structures appear only while they replace a vanilla structure, or only while they don't
 - Nether structures can sit on the lowest of their corners, like Overworld ones
 - Mods can now keep caves from cutting away the ground under their structures, so buildings no longer float over a cave
-- Mods can now turn off another mod's structure for good, so the two never generate in the same world
+- Mods built on Moog's Structure Lib can now turn off each other's structures for good, so the two never generate in the same world
 
 ### Fixed
 - The Forge version now loads on Minecraft 1.21.5 to 1.21.8 and 26.1

@@ -219,6 +219,7 @@ public class MslGameTests {
         tests.put("super_exclusion_zone_avoids_several_sets", MslGameTests::superExclusionZoneAvoidsSeveralSets);
         tests.put("replaced_set_pushes_nothing_away", MslGameTests::replacedSetPushesNothingAway);
         tests.put("disabled_structure_is_turned_off", MslGameTests::disabledStructureIsTurnedOff);
+        tests.put("disables_reach_only_msl_structures", MslGameTests::disablesReachOnlyMslStructures);
         tests.put("disabled_id_matching_nothing_is_harmless", MslGameTests::disabledIdMatchingNothingIsHarmless);
         tests.put("locate_names_the_mod_that_turned_it_off", MslGameTests::locateNamesTheModThatTurnedItOff);
         tests.put("cached_height_matches_the_generator", MslGameTests::cachedHeightMatchesTheGenerator);
@@ -2021,8 +2022,30 @@ public class MslGameTests {
     }
 
     /**
-     * An id under "disables" that names no structure in the game (another mod that isn't installed) is kept and does
-     * nothing: the world loads, and the sets that do exist are unchanged.
+     * "disables" reaches only structures of MSL and the mods that depend on it. The test manifest also lists
+     * minecraft:igloo, which keeps generating; msl_test_disabled, MSL's own, stays off.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void disablesReachOnlyMslStructures(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        ResourceLocation igloo = ResourceLocation.fromNamespaceAndPath("minecraft", "igloo");
+        if (ReplaceVanillaManager.disabledBy(igloo).isPresent() || ReplaceVanillaManager.shouldCancelVanilla(igloo)) {
+            wrong.add("a mod's list turns off the vanilla igloo");
+        }
+        if (ReplaceVanillaManager.disabledStructures().contains(igloo)) {
+            wrong.add("the vanilla igloo is still in the list searches, tags and the config screen read");
+        }
+        if (!ReplaceVanillaManager.shouldCancelVanilla(id("msl_test_disabled"))) {
+            wrong.add("msl_test_disabled, an MSL structure, is no longer turned off");
+        }
+        finish(helper, wrong);
+    }
+
+    /**
+     * An id under "disables" from a namespace no installed mod has (another mod that isn't installed) is dropped and
+     * does nothing: the world loads, and the sets that do exist are unchanged.
      */
     //? if <1.21.5 {
     @GameTest(templateNamespace = "moogs_structures", template = ARENA)
@@ -2043,8 +2066,8 @@ public class MslGameTests {
         if (exists) {
             wrong.add(missing + " exists, so this test proves nothing");
         }
-        if (ReplaceVanillaManager.disabledBy(missing).isEmpty()) {
-            wrong.add(missing + " was dropped from the list instead of kept");
+        if (ReplaceVanillaManager.disabledBy(missing).isPresent()) {
+            wrong.add(missing + " was kept though no installed mod that depends on MSL owns it");
         }
         if (partly == null || !(partly.placement() instanceof AdvancedRandomSpread partlySpread) || partlySpread.isDisabled()) {
             wrong.add("a set holding nothing that is listed reads as off");

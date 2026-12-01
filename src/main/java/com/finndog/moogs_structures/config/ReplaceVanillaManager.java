@@ -24,7 +24,8 @@ import java.util.TreeMap;
  *
  * A preset is a named bundle of replacements defined in
  * data/&lt;modid&gt;/moogs_structures/replace_vanilla.json. The same file can list structures under "disables",
- * outside any preset: another mod's structures this mod always turns off, which no config can turn back on.
+ * outside any preset: structures of MSL or another mod that uses it, which this mod always turns off and no config
+ * can turn back on.
  * Runs at mod init.
  */
 public final class ReplaceVanillaManager {
@@ -131,8 +132,10 @@ public final class ReplaceVanillaManager {
     }
 
     /**
-     * The "disables" list: structure ids this mod always turns off. An id that names no structure in the game is kept
-     * as it is and does nothing, so a mod can list another mod's structure whether or not that mod is installed.
+     * The "disables" list: structure ids this mod always turns off. Only structures of MSL and the mods that depend on
+     * it can be turned off, as MSL never changes vanilla's or other mods' structures: an id from any other installed
+     * mod, vanilla's included, is dropped with a warning. An id from a mod that isn't installed names nothing and is
+     * dropped quietly, so a mod can list another mod's structure whether or not that mod is installed.
      */
     private static void parseDisables(String modid, JsonObject root) {
         if (!root.has("disables")) return;
@@ -145,6 +148,14 @@ public final class ReplaceVanillaManager {
             ResourceLocation id = el.isJsonPrimitive() ? ResourceLocation.tryParse(el.getAsString()) : null;
             if (id == null) {
                 MoogsStructuresCommon.LOGGER.warn("Moogs Structures: skipping malformed entry {} in \"disables\" of '{}'", el, modid);
+                continue;
+            }
+            String owner = id.getNamespace();
+            if (!PlatformConfig.INSTANCE.isMslOrDependent(owner)) {
+                if (PlatformConfig.INSTANCE.getAllModIds().contains(owner)) {
+                    MoogsStructuresCommon.LOGGER.warn("Moogs Structures: '{}' lists {} under \"disables\", but only structures of mods that use Moog's Structure Lib can be turned off, so it stays on",
+                            modid, id);
+                }
                 continue;
             }
             Disable existing = DISABLED.get(id);
