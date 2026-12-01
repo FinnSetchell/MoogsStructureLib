@@ -67,14 +67,16 @@ public final class AdaptationArea {
     private final Optional<List<ColumnRect>> columns;
     private final Optional<Footprint> footprint;
     private final boolean outsideFollowsGround;
+    /** A footprint as read from one template instance; /reload hands out new instances, so a new one is read again. */
+    private record Read(StructureTemplate template, List<ColumnRect> columns) {}
+
     @Nullable
-    private volatile List<ColumnRect> resolved;
+    private volatile Read read;
 
     private AdaptationArea(Optional<List<ColumnRect>> columns, Optional<Footprint> footprint, boolean outsideFollowsGround) {
         this.columns = columns.map(List::copyOf);
         this.footprint = footprint;
         this.outsideFollowsGround = outsideFollowsGround;
-        this.resolved = this.columns.orElse(null);
     }
 
     public static void setServerTemplates(@Nullable StructureTemplateManager manager) {
@@ -87,25 +89,27 @@ public final class AdaptationArea {
 
     /**
      * The area's columns in template coordinates, or null while they can't be read yet. A footprint is
-     * read from the template the first time and kept, as the template behind an element doesn't change
-     * while a server runs.
+     * read from the element's template and kept for as long as that template is the one in use.
      */
     @Nullable
     public List<ColumnRect> localColumns(SinglePoolElement element, @Nullable StructureTemplateManager manager) {
-        List<ColumnRect> cached = this.resolved;
-        if (cached != null) {
-            return cached;
+        if (this.columns.isPresent()) {
+            return this.columns.get();
         }
         StructureTemplateManager templates = manager != null ? manager : serverTemplates.get();
         if (templates == null) {
             return null;
         }
         StructureTemplate template = ((SinglePoolElementAccessor) element).callGetTemplate(templates);
+        Read cached = this.read;
+        if (cached != null && cached.template() == template) {
+            return cached.columns();
+        }
         List<ColumnRect> found = this.footprint.orElseThrow().find(template).map(List::of).orElse(List.of());
         if (found.isEmpty()) {
             MoogsStructuresCommon.LOGGER.warn("Moog's Structure Lib: the adaptation_area footprint of {} matches no blocks, so it shapes no ground", element);
         }
-        this.resolved = found;
+        this.read = new Read(template, found);
         return found;
     }
 

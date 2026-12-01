@@ -14,6 +14,8 @@ import com.finndog.moogs_structures.world.structures.CarverGuard;
 import com.finndog.moogs_structures.world.structures.GenericJigsawStructure;
 import com.finndog.moogs_structures.world.structures.GenericNetherJigsawStructure;
 import com.finndog.moogs_structures.world.structures.placements.AdvancedRandomSpread;
+import com.finndog.moogs_structures.world.structures.pieces.VersionAwareSinglePoolElement;
+import com.finndog.moogs_structures.world.structures.terrainadaptation.AdaptationArea;
 import com.finndog.moogs_structures.world.structures.terrainadaptation.EnhancedTerrainAdaptation;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -183,6 +185,7 @@ public class MslGameTests {
         Map<String, Consumer<GameTestHelper>> tests = new LinkedHashMap<>();
         tests.put("follow_floor_search_range", MslGameTests::followFloorSearchRange);
         tests.put("adaptation_area_refusals", MslGameTests::adaptationAreaRefusals);
+        tests.put("footprint_follows_a_reloaded_template", MslGameTests::footprintFollowsAReloadedTemplate);
         tests.put("terrain_adaptation_values", MslGameTests::terrainAdaptationValues);
         tests.put("versioned_element_needs_a_template", MslGameTests::versionedElementNeedsATemplate);
         tests.put("version_ranges", MslGameTests::versionRanges);
@@ -242,6 +245,43 @@ public class MslGameTests {
         accepted(helper, StructureProcessorType.SINGLE_CODEC, type + ",\"search_range\":64}", wrong);
         accepted(helper, StructureProcessorType.SINGLE_CODEC, type + "}", wrong);
         accepted(helper, StructureProcessorType.SINGLE_CODEC, type + ",\"offset\":-1}", wrong);
+        finish(helper, wrong);
+    }
+
+    /**
+     * An adaptation_area footprint follows its template: once /reload hands out a new template for the piece, the
+     * footprint is read again from it. Here the template is a 3x3 block and then a 5x5 one under the same id.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void footprintFollowsAReloadedTemplate(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        StructureTemplateManager templates = templates(helper.getLevel());
+        String path = "footprint_reload";
+        try {
+            buildPiece(helper, path, new Vec3i(3, 1, 3));
+            StructurePoolElement decoded = decode(helper, StructurePoolElement.CODEC, versioned(
+                    "\"location\":\"moogs_structures:" + path + "\",\"projection\":\"rigid\",\"adaptation_area\":{\"footprint\":{}}"));
+            if (!(decoded instanceof VersionAwareSinglePoolElement element) || element.moogs_structures_getAdaptationArea().isEmpty()) {
+                wrong.add("the element or its adaptation_area did not load");
+                finish(helper, wrong);
+                return;
+            }
+            AdaptationArea area = element.moogs_structures_getAdaptationArea().get();
+            List<AdaptationArea.ColumnRect> before = area.localColumns(element, templates);
+            // What /reload does to the piece's template: the old one is let go, and the next read makes a new one.
+            templates.remove(id(path));
+            buildPiece(helper, path, new Vec3i(5, 1, 5));
+            List<AdaptationArea.ColumnRect> after = area.localColumns(element, templates);
+            if (before == null || before.isEmpty()) {
+                wrong.add("the 3x3 template's footprint is empty");
+            } else if (after == null || after.equals(before)) {
+                wrong.add("the footprint still has the old template's shape after it changed: " + after);
+            }
+        } finally {
+            templates.remove(id(path));
+        }
         finish(helper, wrong);
     }
 
