@@ -8,6 +8,7 @@ package com.finndog.moogs_structures.world.structures.terrainadaptation.beardifi
 import com.finndog.moogs_structures.world.structures.terrainadaptation.EncapsulateBackport;
 *///?}
 import com.finndog.moogs_structures.mixins.terrainadaptation.StructureManagerAccessor;
+import com.finndog.moogs_structures.utils.GeneralUtils;
 import com.finndog.moogs_structures.world.structures.terrainadaptation.AdaptationArea;
 import com.finndog.moogs_structures.world.structures.terrainadaptation.EnhancedTerrainAdaptation;
 import com.finndog.moogs_structures.world.structures.terrainadaptation.EnhancedTerrainAdaptationStructure;
@@ -49,14 +50,15 @@ public class EnhancedBeardifierHelper {
     public static Beardifier forStructuresInChunk(StructureManager structureManager, ChunkPos chunkPos, Beardifier original) {
         ObjectList<EnhancedBeardifierRigid> enhancedBeardifierRigidList = new ObjectArrayList<>(10);
         ObjectList<EnhancedJigsawJunction> enhancedJunctionList = new ObjectArrayList<>(10);
-        // The bedrock roof only forms on netherrack, so carving the roof rows would leave a hole to the void.
+        // The bedrock roof only forms on netherrack, so carving the roof rows would leave a hole to the void. Measured
+        // from the level's logical top, the same top the Nether type keeps structures under (from the generator's).
         LevelAccessor level = ((StructureManagerAccessor) structureManager).moogs_structures_getLevel();
         int roofFloorY = Integer.MAX_VALUE;
         if (level.dimensionType().hasCeiling()) {
             //? if <1.21.2 {
-            roofFloorY = level.getMinBuildHeight() + level.dimensionType().logicalHeight() - 5;
+            roofFloorY = level.getMinBuildHeight() + level.dimensionType().logicalHeight() - GeneralUtils.ROOF_ROWS;
             //?} else {
-            /*roofFloorY = level.getMinY() + level.dimensionType().logicalHeight() - 5;
+            /*roofFloorY = level.getMinY() + level.dimensionType().logicalHeight() - GeneralUtils.ROOF_ROWS;
             *///?}
         }
         int chunkMinBlockX = chunkPos.getMinBlockX();

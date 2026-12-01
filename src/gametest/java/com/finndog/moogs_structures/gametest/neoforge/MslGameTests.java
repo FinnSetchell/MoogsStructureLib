@@ -14,6 +14,8 @@ import com.finndog.moogs_structures.world.structures.CarverGuard;
 import com.finndog.moogs_structures.world.structures.GenericJigsawStructure;
 import com.finndog.moogs_structures.world.structures.GenericNetherJigsawStructure;
 import com.finndog.moogs_structures.world.structures.placements.AdvancedRandomSpread;
+import com.finndog.moogs_structures.world.structures.pieces.VersionAwareSinglePoolElement;
+import com.finndog.moogs_structures.world.structures.terrainadaptation.AdaptationArea;
 import com.finndog.moogs_structures.world.structures.terrainadaptation.EnhancedTerrainAdaptation;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
@@ -183,6 +185,7 @@ public class MslGameTests {
         Map<String, Consumer<GameTestHelper>> tests = new LinkedHashMap<>();
         tests.put("follow_floor_search_range", MslGameTests::followFloorSearchRange);
         tests.put("adaptation_area_refusals", MslGameTests::adaptationAreaRefusals);
+        tests.put("footprint_follows_a_reloaded_template", MslGameTests::footprintFollowsAReloadedTemplate);
         tests.put("terrain_adaptation_values", MslGameTests::terrainAdaptationValues);
         tests.put("versioned_element_needs_a_template", MslGameTests::versionedElementNeedsATemplate);
         tests.put("version_ranges", MslGameTests::versionRanges);
@@ -219,6 +222,7 @@ public class MslGameTests {
         tests.put("super_exclusion_zone_avoids_several_sets", MslGameTests::superExclusionZoneAvoidsSeveralSets);
         tests.put("replaced_set_pushes_nothing_away", MslGameTests::replacedSetPushesNothingAway);
         tests.put("disabled_structure_is_turned_off", MslGameTests::disabledStructureIsTurnedOff);
+        tests.put("presets_of_absent_mods_are_kept", MslGameTests::presetsOfAbsentModsAreKept);
         tests.put("disables_reach_only_msl_structures", MslGameTests::disablesReachOnlyMslStructures);
         tests.put("disabled_id_matching_nothing_is_harmless", MslGameTests::disabledIdMatchingNothingIsHarmless);
         tests.put("locate_names_the_mod_that_turned_it_off", MslGameTests::locateNamesTheModThatTurnedItOff);
@@ -242,6 +246,43 @@ public class MslGameTests {
         accepted(helper, StructureProcessorType.SINGLE_CODEC, type + ",\"search_range\":64}", wrong);
         accepted(helper, StructureProcessorType.SINGLE_CODEC, type + "}", wrong);
         accepted(helper, StructureProcessorType.SINGLE_CODEC, type + ",\"offset\":-1}", wrong);
+        finish(helper, wrong);
+    }
+
+    /**
+     * An adaptation_area footprint follows its template: once /reload hands out a new template for the piece, the
+     * footprint is read again from it. Here the template is a 3x3 block and then a 5x5 one under the same id.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void footprintFollowsAReloadedTemplate(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        StructureTemplateManager templates = templates(helper.getLevel());
+        String path = "footprint_reload";
+        try {
+            buildPiece(helper, path, new Vec3i(3, 1, 3));
+            StructurePoolElement decoded = decode(helper, StructurePoolElement.CODEC, versioned(
+                    "\"location\":\"moogs_structures:" + path + "\",\"projection\":\"rigid\",\"adaptation_area\":{\"footprint\":{}}"));
+            if (!(decoded instanceof VersionAwareSinglePoolElement element) || element.moogs_structures_getAdaptationArea().isEmpty()) {
+                wrong.add("the element or its adaptation_area did not load");
+                finish(helper, wrong);
+                return;
+            }
+            AdaptationArea area = element.moogs_structures_getAdaptationArea().get();
+            List<AdaptationArea.ColumnRect> before = area.localColumns(element, templates);
+            // What /reload does to the piece's template: the old one is let go, and the next read makes a new one.
+            templates.remove(id(path));
+            buildPiece(helper, path, new Vec3i(5, 1, 5));
+            List<AdaptationArea.ColumnRect> after = area.localColumns(element, templates);
+            if (before == null || before.isEmpty()) {
+                wrong.add("the 3x3 template's footprint is empty");
+            } else if (after == null || after.equals(before)) {
+                wrong.add("the footprint still has the old template's shape after it changed: " + after);
+            }
+        } finally {
+            templates.remove(id(path));
+        }
         finish(helper, wrong);
     }
 
@@ -2017,6 +2058,39 @@ public class MslGameTests {
             if (ReplaceVanillaManager.disabledBy(other).isPresent()) {
                 wrong.add(other + " is turned off though no list names it");
             }
+        }
+        finish(helper, wrong);
+    }
+
+    /**
+     * A preset choice for a mod that isn't installed this launch stays in the config file, so it still holds when the mod
+     * comes back. The config is loaded once from a scratch folder and then reloaded from the real one.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void presetsOfAbsentModsAreKept(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        try {
+            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("msl-config-test");
+            java.nio.file.Path file = dir.resolve("moogs_structures.json");
+            java.nio.file.Files.writeString(file, "{\"presets\":{\"msl_test_absent_mod\":{\"replace_it\":false},"
+                    + "\"moogs_structures\":{\"msl_test_preset\":true}}}");
+            MslConfig.get().loadAndSync(dir, Map.of("moogs_structures", Map.of("msl_test_preset", false)));
+            if (MslConfig.get().presetEnabled("msl_test_absent_mod", "replace_it", true)) {
+                wrong.add("the absent mod's preset choice was forgotten on load");
+            }
+            if (!MslConfig.get().presetEnabled("moogs_structures", "msl_test_preset", false)) {
+                wrong.add("an installed mod's stored choice was not read");
+            }
+            String written = java.nio.file.Files.readString(file);
+            if (!written.contains("msl_test_absent_mod")) {
+                wrong.add("the absent mod's preset choice was dropped from the file");
+            }
+        } catch (java.io.IOException e) {
+            wrong.add("couldn't use a scratch config folder: " + e);
+        } finally {
+            ReplaceVanillaManager.reloadConfig();
         }
         finish(helper, wrong);
     }

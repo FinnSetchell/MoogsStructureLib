@@ -64,6 +64,7 @@
 - Worlds can be created and opened again on Minecraft 26.3 alongside mods that still ship older loot tables, such as Alloyed
 - A structure that another mod replaces no longer keeps other structures away from where it would have generated
 - Support pillars under structures now only fill open space
+- Replace presets you turned off no longer turn back on after their mod is left out for a launch
 
 ---
 

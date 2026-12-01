@@ -30,6 +30,8 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureProc
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Configures a {@code minecraft:trial_spawner} block entity at placement time. Strips runtime
@@ -52,6 +54,9 @@ public class TrialSpawnerRandomizingProcessor extends StructureProcessor {
 //?} else {
 /*public class TrialSpawnerRandomizingProcessor implements StructureProcessor {
 *///?}
+
+    /** Each trial spawner config already reported missing, so a spawner placed many times warns once. */
+    private static final Set<String> MISSING_REPORTED = ConcurrentHashMap.newKeySet();
 
     //? if <26.2 {
     public static final MapCodec<TrialSpawnerRandomizingProcessor> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
@@ -123,7 +128,9 @@ public class TrialSpawnerRandomizingProcessor extends StructureProcessor {
         //? if <1.21.5 {
         CompoundTag config = TrialSpawnerConfigManager.INSTANCE.get(id);
         if (config == null) {
-            MoogsStructuresCommon.LOGGER.warn("Moog's Structure Lib: trial_spawner config '{}' not found at {}", id, at);
+            if (MISSING_REPORTED.add(id.toString())) {
+                MoogsStructuresCommon.LOGGER.warn("Moog's Structure Lib: trial_spawner config '{}' not found (first at {})", id, at);
+            }
             return;
         }
         config = config.copy();
@@ -143,7 +150,9 @@ public class TrialSpawnerRandomizingProcessor extends StructureProcessor {
                 nbt.put(key, inline);
                 return;
             }
-            MoogsStructuresCommon.LOGGER.warn("Moog's Structure Lib: trial_spawner config '{}' not found at {}", id, at);
+            if (MISSING_REPORTED.add(id.toString())) {
+                MoogsStructuresCommon.LOGGER.warn("Moog's Structure Lib: trial_spawner config '{}' not found (first at {})", id, at);
+            }
         }
         nbt.putString(key, id.toString());
         *///?}
