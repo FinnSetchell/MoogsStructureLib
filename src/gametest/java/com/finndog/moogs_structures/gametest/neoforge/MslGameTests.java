@@ -1481,6 +1481,26 @@ public class MslGameTests {
                 wrong.add("a structure without protect_from_carvers or terrain adaptation has a wider box than its piece");
             }
         }
+        // The same for the enhanced terrain adaptation, which reaches its kernel's radius past the pieces: the
+        // structure's own, and a piece's own override that reaches further than the structure's.
+        String kernel = "{\"kernel_size\":46,\"kernel_distance\":6,\"top\":\"bury\",\"bottom\":\"carve\"}";
+        String small = "{\"kernel_size\":12,\"kernel_distance\":6,\"top\":\"bury\",\"bottom\":\"carve\"}";
+        StructureStart shaped = laidOutStart(helper, flat, netherJson("guarded", land + ",\"protect_from_carvers\":6,\"enhanced_terrain_adaptation\":" + kernel), chunk, wrong);
+        String overridden = netherJson("guarded", land + ",\"enhanced_terrain_adaptation\":" + small).replace(
+                "\"element_type\":\"minecraft:single_pool_element\"",
+                "\"element_type\":\"moogs_structures:mirroring_single_pool_element\",\"mirror\":\"NONE\",\"enhanced_terrain_adaptation\":" + kernel);
+        StructureStart byPiece = laidOutStart(helper, flat, overridden, chunk, wrong);
+        for (StructureStart start : new StructureStart[]{shaped, byPiece}) {
+            if (start == null) {
+                continue;
+            }
+            BoundingBox box = start.getBoundingBox();
+            BoundingBox piece = start.getPieces().get(0).getBoundingBox();
+            if (!box.equals(piece.inflatedBy(23))) {
+                wrong.add("the start's box " + box + " isn't the kernel's 23 blocks past " + piece
+                        + (start == shaped ? "" : " for a piece's own adaptation"));
+            }
+        }
         if (!((GenericJigsawStructure) decode(helper, generic("\"protect_from_carvers\":0"))).keepsAnythingFromCarvers()) {
             wrong.add("the overworld type with protect_from_carvers 0 keeps nothing");
         }

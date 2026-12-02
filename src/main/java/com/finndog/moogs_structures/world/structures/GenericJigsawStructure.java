@@ -58,7 +58,6 @@ import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureType;
-import net.minecraft.world.level.levelgen.structure.TerrainAdjustment;
 import net.minecraft.world.level.levelgen.structure.pieces.StructurePiecesBuilder;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 //? if >=1.21.1 {
@@ -283,21 +282,24 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
 
     /**
      * The start's box, which decides the chunks that find this structure. Like the game does for its own terrain
-     * adaptation, it reaches as far as MSL's ground around the pieces: the carver guard's skirt, and on 1.20 to 1.20.4
-     * the encapsulate shell. Otherwise those stop at the first chunk past the pieces in a flat wall.
+     * adaptation, it reaches as far as MSL's ground around the pieces: the enhanced terrain adaptation's kernel, the
+     * carver guard's skirt, and on 1.20 to 1.20.4 the encapsulate shell. Otherwise those stop at the first chunk past
+     * the pieces in a flat wall. Pieces with their own adaptation widen it further once the pieces are known
+     * ({@link com.finndog.moogs_structures.world.structures.terrainadaptation.beardifier.EnhancedBeardifierHelper#pieceOverrideKernelRadius}).
      */
     @Override
     public BoundingBox adjustBoundingBox(BoundingBox box) {
-        if (this.terrainAdaptation() != TerrainAdjustment.NONE) {
-            return super.adjustBoundingBox(box);
+        BoundingBox adjusted = super.adjustBoundingBox(box);
+        int reach = this.enhancedTerrainAdaptation.getKernelRadius();
+        if (this.protectFromCarvers.isPresent()) {
+            reach = Math.max(reach, CarverGuard.REACH);
         }
-        int reach = this.protectFromCarvers.isPresent() ? CarverGuard.REACH : 0;
         //? if <1.21.1 {
         /*if (this.encapsulateBackport) {
-            reach = EncapsulateBackport.REACH;
+            reach = Math.max(reach, EncapsulateBackport.REACH);
         }
         *///?}
-        return reach > 0 ? box.inflatedBy(reach) : box;
+        return reach > 0 ? adjusted.inflatedBy(reach) : adjusted;
     }
 
     /**

@@ -47,6 +47,22 @@ import java.util.Optional;
  */
 public class EnhancedBeardifierHelper {
 
+    /**
+     * The largest kernel radius any of these pieces' own adaptation overrides asks for, or 0 when none has one. It can
+     * be larger than the structure's own, including when that is NONE, so the start's box reaches it too.
+     */
+    public static int pieceOverrideKernelRadius(List<StructurePiece> pieces) {
+        int radius = 0;
+        for (StructurePiece piece : pieces) {
+            if (piece instanceof PoolElementStructurePiece poolPiece
+                    && poolPiece.getElement() instanceof PoolElementAdaptationOverride override
+                    && override.moogs_structures_getAdaptationOverride().isPresent()) {
+                radius = Math.max(radius, override.moogs_structures_getAdaptationOverride().get().getKernelRadius());
+            }
+        }
+        return radius;
+    }
+
     public static Beardifier forStructuresInChunk(StructureManager structureManager, ChunkPos chunkPos, Beardifier original) {
         ObjectList<EnhancedBeardifierRigid> enhancedBeardifierRigidList = new ObjectArrayList<>(10);
         ObjectList<EnhancedJigsawJunction> enhancedJunctionList = new ObjectArrayList<>(10);
@@ -87,16 +103,7 @@ public class EnhancedBeardifierHelper {
 
             // Scan all pieces to find the max kernel radius. Individual pieces may have overrides
             // with a larger radius than the structure default (including when the default is NONE).
-            int kernelRadius = structureAdaptation.getKernelRadius();
-            for (StructurePiece structurePiece : structureStart.getPieces()) {
-                if (structurePiece instanceof PoolElementStructurePiece poolPiece
-                        && poolPiece.getElement() instanceof PoolElementAdaptationOverride override
-                        && override.moogs_structures_getAdaptationOverride().isPresent()) {
-                    kernelRadius = Math.max(kernelRadius, override.moogs_structures_getAdaptationOverride().get().getKernelRadius());
-                }
-            }
-
-            int maxKernelRadius = kernelRadius;
+            int maxKernelRadius = Math.max(structureAdaptation.getKernelRadius(), pieceOverrideKernelRadius(structureStart.getPieces()));
             if (maxKernelRadius <= 0) {
                 continue;
             }
