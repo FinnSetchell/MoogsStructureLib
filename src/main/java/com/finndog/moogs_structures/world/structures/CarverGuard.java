@@ -48,7 +48,7 @@ public final class CarverGuard {
     /** The size of the noise's cells, in blocks. */
     private static final int NOISE_CELL = 4;
     /** How far outside a piece's footprint anything is kept: the skirt and the furthest the roughness takes it. */
-    private static final int REACH = SKIRT + 2;
+    public static final int REACH = SKIRT + 2;
 
     private final int chunkX;
     private final int chunkZ;

@@ -29,6 +29,9 @@ import java.util.Optional;
 public final class EncapsulateBackport {
     private EncapsulateBackport() {}
 
+    /** How far past a piece the shell reaches, in blocks: 1.20.5's own distance. */
+    public static final int REACH = 12;
+
     //? if <1.20.6 {
     /*/^* True when the structure asks for encapsulate. Writes the value back only then, so it never doubles the game's own field. ^/
     public static final MapCodec<Boolean> FIELD = Codec.STRING.optionalFieldOf("terrain_adaptation").xmap(
@@ -44,7 +47,7 @@ public final class EncapsulateBackport {
         int chunkMinX = chunkPos.getMinBlockX();
         int chunkMinZ = chunkPos.getMinBlockZ();
         for (StructurePiece piece : structureStart.getPieces()) {
-            if (!piece.isCloseToChunk(chunkPos, 12)) {
+            if (!piece.isCloseToChunk(chunkPos, REACH)) {
                 continue;
             }
             if (piece instanceof PoolElementStructurePiece poolPiece) {
@@ -54,7 +57,7 @@ public final class EncapsulateBackport {
                 for (JigsawJunction junction : poolPiece.getJunctions()) {
                     int sourceX = junction.getSourceX();
                     int sourceZ = junction.getSourceZ();
-                    if (sourceX > chunkMinX - 12 && sourceZ > chunkMinZ - 12 && sourceX < chunkMinX + 15 + 12 && sourceZ < chunkMinZ + 15 + 12) {
+                    if (sourceX > chunkMinX - REACH && sourceZ > chunkMinZ - REACH && sourceX < chunkMinX + 15 + REACH && sourceZ < chunkMinZ + 15 + REACH) {
                         junctions.add(junction);
                     }
                 }

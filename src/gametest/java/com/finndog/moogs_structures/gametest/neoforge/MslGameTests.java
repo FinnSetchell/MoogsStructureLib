@@ -1472,6 +1472,36 @@ public class MslGameTests {
             if (CarverGuard.from(new ChunkPos(box.minX() >> 4, box.minZ() >> 4), List.of(plain)) != null) {
                 wrong.add("a guard for a structure without protect_from_carvers");
             }
+            // A chunk finds structures only through the start's box, so the box reaches as far as the skirt does.
+            // Without that a skirt crossing into a chunk past the pieces' box stops there in a flat wall.
+            BoundingBox start = kept.getBoundingBox();
+            BoundingBox pieces = kept.getPieces().get(0).getBoundingBox();
+            if (start.minX() > pieces.minX() - CarverGuard.REACH || start.maxZ() < pieces.maxZ() + CarverGuard.REACH) {
+                wrong.add("the start's box " + start + " doesn't reach the skirt " + CarverGuard.REACH + " blocks past " + pieces);
+            }
+            if (!plain.getBoundingBox().equals(plain.getPieces().get(0).getBoundingBox())) {
+                wrong.add("a structure without protect_from_carvers or terrain adaptation has a wider box than its piece");
+            }
+        }
+        // The same for the enhanced terrain adaptation, which reaches its kernel's radius past the pieces: the
+        // structure's own, and a piece's own override that reaches further than the structure's.
+        String kernel = "{\"kernel_size\":46,\"kernel_distance\":6,\"top\":\"bury\",\"bottom\":\"carve\"}";
+        String small = "{\"kernel_size\":12,\"kernel_distance\":6,\"top\":\"bury\",\"bottom\":\"carve\"}";
+        StructureStart shaped = laidOutStart(helper, flat, netherJson("guarded", land + ",\"protect_from_carvers\":6,\"enhanced_terrain_adaptation\":" + kernel), chunk, wrong);
+        String overridden = netherJson("guarded", land + ",\"enhanced_terrain_adaptation\":" + small).replace(
+                "\"element_type\":\"minecraft:single_pool_element\"",
+                "\"element_type\":\"moogs_structures:mirroring_single_pool_element\",\"mirror\":\"NONE\",\"enhanced_terrain_adaptation\":" + kernel);
+        StructureStart byPiece = laidOutStart(helper, flat, overridden, chunk, wrong);
+        for (StructureStart start : new StructureStart[]{shaped, byPiece}) {
+            if (start == null) {
+                continue;
+            }
+            BoundingBox box = start.getBoundingBox();
+            BoundingBox piece = start.getPieces().get(0).getBoundingBox();
+            if (!box.equals(piece.inflatedBy(23))) {
+                wrong.add("the start's box " + box + " isn't the kernel's 23 blocks past " + piece
+                        + (start == shaped ? "" : " for a piece's own adaptation"));
+            }
         }
         // A hanging piece keeps the rock right over it exactly, its footprint only, even without the field.
         StructureStart hanging = laidOutStart(helper, flat, netherJson("guarded", "\"land_search_direction\":\"CEILING\",\"start_height\":{\"absolute\":0}"), chunk, wrong);
