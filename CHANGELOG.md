@@ -55,6 +55,7 @@
 - A structure that another mod replaces no longer keeps other structures away from where it would have generated
 - Support pillars under structures now only fill open space
 - Replace presets you turned off no longer turn back on after their mod is left out for a launch
+- The ground shaped around structures no longer stops in a sheer flat wall at chunk borders
 
 ---
 
