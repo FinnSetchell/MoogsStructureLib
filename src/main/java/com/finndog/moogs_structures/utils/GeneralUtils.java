@@ -272,12 +272,6 @@ public final class GeneralUtils {
     public static final int NO_CEILING = Integer.MIN_VALUE;
 
     /**
-     * How far under the top of the terrain a hanging structure stays. The Nether's bedrock roof fills its top five
-     * layers, so nothing hanging ever reaches into it or opens a way through.
-     */
-    public static final int CEILING_ROOF_MARGIN = 6;
-
-    /**
      * The world Y for the top row of a piece hanging from a ceiling, or {@link #NO_CEILING}.
      *
      * <p>Reads the terrain before caves are carved, like the land searches above, so the answer only depends on
@@ -296,7 +290,8 @@ public final class GeneralUtils {
     public static int getCeilingTop(ChunkGenerator chunkGenerator, RandomState randomState, LevelHeightAccessor heightLimitView,
                                     BoundingBox box, int sinkIntoRock, int lowestAllowedY, int highestAllowedY, boolean overGround) {
         int height = box.getYSpan();
-        int highestTop = Math.min(getMaxTerrainLimit(chunkGenerator) - CEILING_ROOF_MARGIN, highestAllowedY);
+        // Under the roof's rows, measured from the top of the generator's terrain like every other Nether placement.
+        int highestTop = Math.min(getMaxTerrainLimit(chunkGenerator) - ROOF_MARGIN, highestAllowedY);
         int lowestBottom = Math.max(chunkGenerator.getMinY() + 1, lowestAllowedY);
         NoiseColumn[] columns = middleAndCorners(chunkGenerator, randomState, heightLimitView, box);
         NoiseColumn middle = columns[0];

@@ -359,7 +359,8 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
             // means the structure isn't placed here at all.
             int yDiff = top - startPieceBox.maxY();
             BoundingBox whole = structurePiecesBuilder.getBoundingBox();
-            int highestTop = Math.min(GeneralUtils.getMaxTerrainLimit(context.chunkGenerator()) - GeneralUtils.CEILING_ROOF_MARGIN, topClipOff);
+            // Measured from the top of the generator's terrain, as getCeilingTop does.
+            int highestTop = Math.min(GeneralUtils.getMaxTerrainLimit(context.chunkGenerator()) - GeneralUtils.ROOF_MARGIN, topClipOff);
             if (whole.maxY() + yDiff > highestTop || whole.minY() + yDiff < bottomClipOff) {
                 structurePiecesBuilder.clear();
                 return;
