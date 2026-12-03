@@ -1,6 +1,7 @@
 {
   "disables": [
     "moogs_structures:msl_test_disabled",
+    "moogs_structures:msl_test_off_search",
     "msl_test_missing:fortress",
     "minecraft:igloo"
   ],

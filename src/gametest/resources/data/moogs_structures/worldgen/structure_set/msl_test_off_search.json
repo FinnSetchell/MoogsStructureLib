@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "moogs_structures:msl_test_off_search",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "moogs_structures:advanced_random_spread",
+    "salt": 92,
+    "spacing": 6,
+    "separation": 2
+  }
+}
