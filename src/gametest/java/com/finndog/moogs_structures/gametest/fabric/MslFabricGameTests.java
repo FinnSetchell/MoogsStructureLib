@@ -2,6 +2,9 @@ package com.finndog.moogs_structures.gametest.fabric;
 
 import com.finndog.moogs_structures.gametest.EntityFacingCheck;
 import com.finndog.moogs_structures.gametest.SpawnerMobNbtCheck;
+//? if <1.21.6 {
+import com.finndog.moogs_structures.gametest.PlacingNoteCheck;
+//?}
 //? if <1.21.5 {
 import net.minecraft.gametest.framework.GameTest;
 //?} else {
@@ -46,6 +49,17 @@ public class MslFabricGameTests {
     public void spawnerMobsKeepTheirNbt(GameTestHelper helper) {
         finish(helper, SpawnerMobNbtCheck.run(helper));
     }
+
+    //? if <1.21.6 {
+    //? if <1.21.5 {
+    @GameTest(template = "moogs_structures:msl_arena")
+    //?} else {
+    /*@GameTest(structure = "moogs_structures:msl_arena", maxTicks = 100)
+    *///?}
+    public void placingNoteClearedOnFailure(GameTestHelper helper) {
+        finish(helper, PlacingNoteCheck.run(helper));
+    }
+    //?}
 
     // 26.3 rewrites pre-26.3 data on the fly only for MSL and the mods that depend on it. The same old loot table from
     // any other pack (vanilla, another mod, a world datapack) must come back exactly as written.
