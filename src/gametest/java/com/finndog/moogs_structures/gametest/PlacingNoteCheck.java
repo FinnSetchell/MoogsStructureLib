@@ -4,9 +4,11 @@ package com.finndog.moogs_structures.gametest;
 import com.finndog.moogs_structures.world.structures.GenericJigsawStructure;
 import com.finndog.moogs_structures.world.structures.PlacingStructure;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import com.google.gson.JsonParser;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.ChunkPos;
@@ -32,18 +34,20 @@ import java.util.List;
 public final class PlacingNoteCheck {
     private PlacingNoteCheck() { }
 
+    /** An MSL structure; its piece is never laid out, so the template needn't exist. */
+    private static final String STRUCTURE = "{\"type\":\"moogs_structures:moogs_structures_generic_jigsaw_structure\","
+            + "\"start_pool\":{\"fallback\":\"minecraft:empty\",\"elements\":[{\"weight\":1,\"element\":{\"element_type\":\"minecraft:single_pool_element\","
+            + "\"location\":\"moogs_structures:msl_test_piece\",\"processors\":\"minecraft:empty\",\"projection\":\"rigid\"}}]},"
+            + "\"size\":1,\"start_height\":{\"absolute\":64},\"biomes\":\"#minecraft:is_overworld\",\"step\":\"surface_structures\",\"spawn_overrides\":{}}";
+
     public static List<String> run(GameTestHelper helper) {
         List<String> wrong = new ArrayList<>();
         ServerLevel level = helper.getLevel();
-        //? if <1.21.2 {
-        GenericJigsawStructure structure = level.registryAccess().registryOrThrow(Registries.STRUCTURE).stream()
-        //?} else {
-        /*GenericJigsawStructure structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).stream()
-        *///?}
-                .filter(GenericJigsawStructure.class::isInstance).map(GenericJigsawStructure.class::cast)
-                .findFirst().orElse(null);
-        if (structure == null) {
-            wrong.add("no MSL structure registered to place");
+        // Its own MSL structure, decoded here: the test data's structures aren't registered on every version.
+        Structure decoded = Structure.DIRECT_CODEC.parse(RegistryOps.create(JsonOps.INSTANCE, level.registryAccess()), JsonParser.parseString(STRUCTURE))
+                .result().orElse(null);
+        if (!(decoded instanceof GenericJigsawStructure structure)) {
+            wrong.add("the test structure didn't decode as an MSL structure: " + decoded);
             return wrong;
         }
 
