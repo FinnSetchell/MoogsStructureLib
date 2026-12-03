@@ -6,6 +6,9 @@ import com.finndog.moogs_structures.utils.BoxOctree;
 import com.finndog.moogs_structures.config.MslConfig;
 import com.finndog.moogs_structures.config.ReplaceVanillaManager;
 import com.finndog.moogs_structures.gametest.SpawnerMobNbtCheck;
+//? if <1.21.6 {
+import com.finndog.moogs_structures.gametest.PlacingNoteCheck;
+//?}
 import com.finndog.moogs_structures.utils.GeneralUtils;
 import com.finndog.moogs_structures.utils.VersionResolver;
 import com.finndog.moogs_structures.world.processors.RailRotationProcessor;
@@ -228,6 +231,9 @@ public class MslGameTests {
         tests.put("cached_height_matches_the_generator", MslGameTests::cachedHeightMatchesTheGenerator);
         tests.put("height_cache_lets_go_of_a_closed_world", MslGameTests::heightCacheLetsGoOfAClosedWorld);
         tests.put("spawner_mobs_keep_their_nbt", MslGameTests::spawnerMobsKeepTheirNbt);
+        //? if <1.21.6 {
+        tests.put("placing_note_cleared_on_failure", MslGameTests::placingNoteClearedOnFailure);
+        //?}
         return tests;
     }
 
@@ -2441,6 +2447,16 @@ public class MslGameTests {
     public static void spawnerMobsKeepTheirNbt(GameTestHelper helper) {
         finish(helper, SpawnerMobNbtCheck.run(helper));
     }
+
+    //? if <1.21.6 {
+    /** A structure that fails while placing leaves no placing note behind for the next template on the thread. */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void placingNoteClearedOnFailure(GameTestHelper helper) {
+        finish(helper, PlacingNoteCheck.run(helper));
+    }
+    //?}
 
     //? if <1.21.5 {
     /**
