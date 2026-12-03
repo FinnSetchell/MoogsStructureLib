@@ -1484,7 +1484,7 @@ public class MslGameTests {
      * beside its bottom corner is kept (the skirt), its middle is kept a row under it but not 7 rows under, its corner is
      * not kept 6 rows under (the plug narrows), and nothing 6 columns out. A structure without the field keeps nothing,
      * so its chunks get no guard. A piece hanging from the ceiling keeps the rows of rock right over it, exactly within its
-     * footprint. Both MSL types take it, from 0 to 64 rows.
+     * footprint, without the field. Both MSL types take it, from 0 to 64 rows.
      */
     //? if <1.21.5 {
     @GameTest(templateNamespace = "moogs_structures", template = ARENA)
@@ -1567,6 +1567,10 @@ public class MslGameTests {
             expectKept(hanging, box.minX(), box.maxY() + rock + 1, box.minZ(), false, "the row over a hanging piece's rock", wrong);
             expectKept(hanging, box.minX() - 1, box.maxY() + 1, box.minZ(), false, "the rock beside a hanging piece", wrong);
             expectKept(hanging, box.minX(), box.minY() - 1, box.minZ(), false, "the row under a hanging piece", wrong);
+            // The carvers only ask for a guard where the structure says it keeps something, a step expectKept skips.
+            if (!((GenericJigsawStructure) hanging.getStructure()).keepsAnythingFromCarvers()) {
+                wrong.add("a hanging structure without protect_from_carvers says it keeps nothing, so its chunks get no guard");
+            }
         }
         if (!((GenericJigsawStructure) decode(helper, generic("\"protect_from_carvers\":0"))).keepsAnythingFromCarvers()) {
             wrong.add("the overworld type with protect_from_carvers 0 keeps nothing");
