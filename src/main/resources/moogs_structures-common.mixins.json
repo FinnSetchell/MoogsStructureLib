@@ -28,7 +28,6 @@
         "structures.StructureSearchMixin",
         "structures.StructureStartMixin",
         "structures.StructureTemplateLiquidSettingsMixin",
-        "structures.StructureTemplatePlacingMixin",
         "structures.StructureTemplateRailRotationMixin",
         "structures.StructureTemplateManagerAccessor",
         "structures.TemplateAccessor",
