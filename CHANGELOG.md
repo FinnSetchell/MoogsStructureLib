@@ -6,7 +6,6 @@
 
 ### Added
 - Structures can now hang from the ceilings of Nether caves
-  - Loose hanging parts, like stalactites and roots, can follow a bumpy ceiling instead of hanging level
   - Caves no longer cut away the rock a hanging structure hangs from
 - Nether structures can ask for lava or water under them
 
