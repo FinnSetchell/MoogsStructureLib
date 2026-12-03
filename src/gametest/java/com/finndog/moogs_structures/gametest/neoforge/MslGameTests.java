@@ -97,6 +97,17 @@ import net.minecraft.world.level.block.entity.JigsawBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.RailShape;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.ChunkAccess;
+//? if <26.3 {
+import net.minecraft.world.level.chunk.ImposterProtoChunk;
+import net.minecraft.world.level.chunk.ProtoChunk;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
+import net.minecraft.world.level.levelgen.DensityFunction;
+//?}
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.levelgen.Beardifier;
+import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.world.level.levelgen.LegacyRandomSource;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.WorldgenRandom;
@@ -239,6 +250,10 @@ public class MslGameTests {
         //? if <1.21.6 {
         tests.put("placing_note_cleared_on_failure", MslGameTests::placingNoteClearedOnFailure);
         //?}
+        tests.put("mostly_floorless_piece_left_out", MslGameTests::mostlyFloorlessPieceLeftOut);
+        tests.put("adaptation_area_shapes_only_its_columns", MslGameTests::adaptationAreaShapesOnlyItsColumns);
+        tests.put("stronghold_rings_follow_the_preset", MslGameTests::strongholdRingsFollowThePreset);
+        tests.put("settings_file_survives_a_failed_write", MslGameTests::settingsFileSurvivesAFailedWrite);
         return tests;
     }
 
@@ -2440,8 +2455,18 @@ public class MslGameTests {
     }
 
     private static String structureJson(String type, String extra, String fields) {
+        return structureJson(type, extra, "{\"element_type\":\"minecraft:single_pool_element\",\"location\":\"moogs_structures:msl_test_piece\","
+                + "\"processors\":\"minecraft:empty\",\"projection\":\"rigid\"}", fields);
+    }
+
+    /** A generic jigsaw structure whose start pool is this element alone, in every overworld biome, with these fields. */
+    private static String genericStartingWith(String element, String fields) {
+        return structureJson("moogs_structures:moogs_structures_generic_jigsaw_structure", "", element, fields);
+    }
+
+    private static String structureJson(String type, String extra, String element, String fields) {
         return "{\"type\":\"" + type + "\",\"start_pool\":{\"fallback\":\"minecraft:empty\",\"elements\":[{\"weight\":1,\"element\":"
-                + "{\"element_type\":\"minecraft:single_pool_element\",\"location\":\"moogs_structures:msl_test_piece\",\"processors\":\"minecraft:empty\",\"projection\":\"rigid\"}}]},"
+                + element + "}]},"
                 + "\"size\":1,\"start_height\":{\"absolute\":64},\"biomes\":\"#minecraft:is_overworld\",\"step\":\"surface_structures\",\"spawn_overrides\":{},"
                 + extra + "\"use_bounding_box_hack\":false" + (fields.isEmpty() ? "" : "," + fields) + "}";
     }
@@ -2682,6 +2707,284 @@ public class MslGameTests {
         finish(helper, PlacingNoteCheck.run(helper));
     }
     //?}
+
+    /**
+     * follow_floor leaves a piece out whole when most of it would have no floor within reach of the ground as the world
+     * generates it: a 5x5 sheet of planks ten rows over the world's ground (reach 6) is left out, even though a strip of
+     * stone built in the arena under two of its rows would hold them, while the same sheet three rows over the world's
+     * ground is kept, every column on its floor.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void mostlyFloorlessPieceLeftOut(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+        // The top rock of the world's own generated ground under the arena, which the floor judge reads.
+        NoiseColumn column = level.getChunkSource().getGenerator().getBaseColumn(origin.getX(), origin.getZ(), level, level.getChunkSource().randomState());
+        int top = Integer.MIN_VALUE;
+        for (int y = origin.getY() + 15; y >= origin.getY() - 64 && top == Integer.MIN_VALUE; y--) {
+            if (GeneralUtils.isRock(column.getBlock(y))) {
+                top = y;
+            }
+        }
+        // The kept sheet's floor: the arena row just over the world's ground, or the arena's bottom row where the arena
+        // stands higher. Its sheet two rows up has the world's ground in reach; the left-out sheet, nine rows up, doesn't.
+        int floor = Math.max(0, top + 1 - origin.getY());
+        if (top == Integer.MIN_VALUE || origin.getY() + floor + 2 - top > 6 || floor + 9 > 15) {
+            wrong.add("the arena isn't just over the world's ground (its top rock at " + top + ", the arena from " + origin.getY() + ")");
+            finish(helper, wrong);
+            return;
+        }
+        ServerLevelAccessor generating = generating(helper, wrong);
+        if (generating == null) {
+            finish(helper, wrong);
+            return;
+        }
+        fill(helper, new BlockPos(1, 15, 1), new BlockPos(5, 15, 5), Blocks.OAK_PLANKS);
+        StructureTemplate sheet = capture(helper, new BlockPos(1, 15, 1), new Vec3i(5, 1, 5));
+        fill(helper, new BlockPos(1, 15, 1), new BlockPos(5, 15, 5), Blocks.AIR);
+        StructureProcessor follow = processor(helper, "{\"processor_type\":\"moogs_structures:follow_floor_processor\",\"search_range\":6}");
+
+        // Kept: a stone floor, the sheet two rows over it; each column's bottom lands in the stone.
+        fill(helper, new BlockPos(0, floor, 0), new BlockPos(6, floor, 6), Blocks.STONE);
+        placeAsGenerated(helper, generating, sheet, new BlockPos(1, floor + 2, 1), follow);
+        int kept = count(helper, new BlockPos(1, floor, 1), new BlockPos(5, floor, 5), Blocks.OAK_PLANKS);
+        if (kept != 25) {
+            wrong.add(kept + " columns of the sheet over the ground landed on it, not 25");
+        }
+
+        // Left out: out of the world's ground's reach, though two of its rows are over stone in reach.
+        fill(helper, new BlockPos(12, floor + 7, 12), new BlockPos(13, floor + 7, 16), Blocks.STONE);
+        placeAsGenerated(helper, generating, sheet, new BlockPos(12, floor + 9, 12), follow);
+        int leftOut = count(helper, new BlockPos(12, 0, 12), new BlockPos(16, 15, 16), Blocks.OAK_PLANKS);
+        if (leftOut != 0) {
+            wrong.add(leftOut + " planks of the sheet with no ground in reach were placed, not none");
+        }
+        finish(helper, wrong);
+    }
+
+    /**
+     * The level as world generation hands it to a piece. Below 26.3 the floor judge reads the carving of a chunk only
+     * while the chunk is still generating, so every chunk asked for by position is one far off that is still
+     * generating (nothing is carved in it); everything else is the level's own.
+     */
+    private static ServerLevelAccessor generating(GameTestHelper helper, List<String> wrong) {
+        ServerLevel level = helper.getLevel();
+        //? if <26.3 {
+        int far = 20000 + (int) (System.nanoTime() & 1023);
+        ChunkAccess chunk = level.getChunkSource().getChunk(far, far, ChunkStatus.STRUCTURE_STARTS, true);
+        if (!(chunk instanceof ProtoChunk) || chunk instanceof ImposterProtoChunk) {
+            wrong.add("couldn't get a chunk that is still generating: " + chunk);
+            return null;
+        }
+        return (ServerLevelAccessor) java.lang.reflect.Proxy.newProxyInstance(MslGameTests.class.getClassLoader(),
+                new Class<?>[]{ServerLevelAccessor.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("getChunk") && args != null && args.length == 2 && args[0] instanceof Integer) {
+                        return chunk;
+                    }
+                    try {
+                        return method.invoke(level, args);
+                    } catch (java.lang.reflect.InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
+        //?} else {
+        /*return level;
+        *///?}
+    }
+
+    /** Places a 5x5 template with this processor as a chunk holding all of it places it during world generation. */
+    private static void placeAsGenerated(GameTestHelper helper, ServerLevelAccessor level, StructureTemplate template, BlockPos at, StructureProcessor processor) {
+        BlockPos where = helper.absolutePos(at);
+        BlockPos far = helper.absolutePos(at.offset(4, 0, 4));
+        BoundingBox chunkBox = BoundingBox.fromCorners(where.below(32), far.above(32));
+        template.placeInWorld(level, where, where, new StructurePlaceSettings().addProcessor(processor).setBoundingBox(chunkBox),
+                RandomSource.create(1), Block.UPDATE_CLIENTS);
+    }
+
+    /**
+     * An adaptation_area narrows a piece's ground shaping to its own columns. A 21x2x21 piece whose area is its middle
+     * three columns a side, in a structure that buries under its pieces with a kernel of 12, adds ground under its middle
+     * and none under its corner, nine columns from the area. The same piece without the area adds ground under both.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void adaptationAreaShapesOnlyItsColumns(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        String path = "gametest/adaptation_area/slab";
+        buildPiece(helper, path, new Vec3i(21, 2, 21));
+        String adaptation = "\"enhanced_terrain_adaptation\":{\"kernel_size\":12,\"kernel_distance\":6,\"top\":\"carve\",\"bottom\":\"bury\"}";
+        String location = "\"location\":\"moogs_structures:" + path + "\"";
+        double[] withArea = buriedUnder(helper, genericStartingWith(versioned(location
+                + ",\"adaptation_area\":{\"columns\":[{\"x\":[9,11],\"z\":[9,11]}]}"), adaptation), "with the area", wrong);
+        double[] without = buriedUnder(helper, genericStartingWith(versioned(location), adaptation), "without the area", wrong);
+        if (withArea != null && without != null) {
+            if (!(withArea[0] > 0)) {
+                wrong.add("no ground added under the area, in the piece's middle (" + withArea[0] + ")");
+            }
+            if (withArea[1] != 0) {
+                wrong.add("ground added under the piece's corner, outside the area: " + withArea[1]);
+            }
+            if (!(without[1] > 0)) {
+                wrong.add("without the area, no ground added under the piece's corner either (" + without[1] + ")");
+            }
+        }
+        finish(helper, wrong);
+    }
+
+    /**
+     * Lays this structure out in the arena's chunk and lets the chunk hold its start just long enough to read what the
+     * ground shaping adds two rows under the start piece: under its middle column, then under its corner.
+     */
+    private static double[] buriedUnder(GameTestHelper helper, String json, String what, List<String> wrong) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(BlockPos.ZERO);
+        ChunkPos chunk = new ChunkPos(origin.getX() >> 4, origin.getZ() >> 4);
+        StructureStart start = laidOutStart(helper, level.getChunkSource().getGenerator(), json, chunk, wrong);
+        if (start == null) {
+            return null;
+        }
+        if (start.getPieces().size() != 1) {
+            wrong.add(what + ": " + start.getPieces().size() + " pieces laid out, not 1");
+            return null;
+        }
+        BoundingBox box = start.getPieces().get(0).getBoundingBox();
+        int[] xz = xz(chunk);
+        ChunkAccess holder = level.getChunk(xz[0], xz[1]);
+        Map<Structure, StructureStart> starts = new HashMap<>(holder.getAllStarts());
+        Map<Structure, LongSet> references = new HashMap<>(holder.getAllReferences());
+        try {
+            holder.setStartForStructure(start.getStructure(), start);
+            //? if <26.1.2 {
+            holder.addReferenceForStructure(start.getStructure(), chunk.toLong());
+            //?} else {
+            /*holder.addReferenceForStructure(start.getStructure(), chunk.pack());
+            *///?}
+            Beardifier beard = Beardifier.forStructuresInChunk(level.structureManager(), chunk);
+            int y = box.minY() - 2;
+            return new double[]{density(beard, box.minX() + 10, y, box.minZ() + 10), density(beard, box.minX(), y, box.minZ())};
+        } finally {
+            holder.setAllStarts(starts);
+            holder.setAllReferences(references);
+        }
+    }
+
+    private static double density(Beardifier beard, int x, int y, int z) {
+        //? if <26.3 {
+        return beard.compute(new DensityFunction.SinglePointContext(x, y, z));
+        //?} else {
+        /*return beard.sampleValue(net.minecraft.world.level.levelgen.densityfunction.SamplerContext.EMPTY_UNCACHED, x, y, z);
+        *///?}
+    }
+
+    /**
+     * conditional_concentric_rings lays its rings out at enabled_distance while the preset holding its replacement is
+     * on, and at distance while it's off; without enabled_distance it keeps distance either way. Three rings, distance
+     * 10 against 40: the first ring lies four distances out, give or take 1.25, and up to 7 chunks more for the biome.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void strongholdRingsFollowThePreset(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        Optional<ReplaceVanillaManager.PresetInfo> preset = testPreset();
+        if (preset.isEmpty()) {
+            wrong.add("the test preset did not load");
+            finish(helper, wrong);
+            return;
+        }
+        testPiece(helper);
+        boolean was = ReplaceVanillaManager.isPresetEnabled(preset.get());
+        try {
+            for (boolean on : new boolean[]{false, true, false}) {
+                ReplaceVanillaManager.setPresetEnabled(preset.get(), on);
+                String when = on ? "preset on" : "preset off";
+                expectRings(helper, ",\"enabled_distance\":40", on ? 103 : 20, on ? 217 : 60, "with enabled_distance, " + when, wrong);
+                expectRings(helper, "", 20, 60, "without enabled_distance, " + when, wrong);
+            }
+        } finally {
+            ReplaceVanillaManager.setPresetEnabled(preset.get(), was);
+        }
+        finish(helper, wrong);
+    }
+
+    /** Lays out a three-ring set following the test preset (distance 10, these fields) and checks its rings' distances in chunks. */
+    private static void expectRings(GameTestHelper helper, String fields, int from, int to, String when, List<String> wrong) {
+        ServerLevel level = helper.getLevel();
+        StructurePlacement placement = decode(helper, StructurePlacement.CODEC, "{\"type\":\"moogs_structures:conditional_concentric_rings\","
+                + "\"salt\":0,\"distance\":10,\"spread\":3,\"preferred_biomes\":\"#minecraft:is_overworld\",\"modid\":\"moogs_structures\","
+                + "\"vanilla_key\":\"msl_test\",\"enabled_count\":3,\"disabled_count\":3" + fields + "}");
+        if (!(placement instanceof ConcentricRingsStructurePlacement rings)) {
+            wrong.add(when + ": the placement didn't decode as rings: " + placement);
+            return;
+        }
+        StructureSet set = new StructureSet(Holder.direct(decode(helper, generic(""))), rings);
+        BiomeSource biomes = level.getChunkSource().getGenerator().getBiomeSource();
+        //? if <26.3 {
+        var state = net.minecraft.world.level.chunk.ChunkGeneratorStructureState.createForFlat(level.getChunkSource().randomState(),
+                level.getSeed(), biomes, Stream.of(Holder.direct(set)));
+        //?} else {
+        /*var state = net.minecraft.world.level.chunk.ChunkGeneratorStructureState.createForFlat(level.getChunkSource().randomState(),
+                level.getSeed(), new ChunkPos(0, 0), biomes, Stream.of(Holder.direct(set)));
+        *///?}
+        state.ensureStructuresGenerated();
+        List<ChunkPos> positions = state.getRingPositionsFor(rings);
+        if (positions == null || positions.size() != 3) {
+            wrong.add(when + ": ring positions " + positions + ", not 3");
+            return;
+        }
+        for (ChunkPos position : positions) {
+            int[] xz = xz(position);
+            long out = Math.round(Math.sqrt((double) xz[0] * xz[0] + (double) xz[1] * xz[1]));
+            if (out < from || out > to) {
+                wrong.add(when + ": a ring " + out + " chunks out, not " + from + " to " + to);
+            }
+        }
+    }
+
+    /**
+     * The settings file is written beside itself and then moved over in one step, so a save that can't write (here a
+     * folder stands where its temporary file goes) leaves the file as it was, whole. Once the way is clear the same save
+     * goes through and leaves no temporary file behind.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void settingsFileSurvivesAFailedWrite(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        String button = "msl_test_button";
+        try {
+            java.nio.file.Path dir = java.nio.file.Files.createTempDirectory("msl-config-write-test");
+            java.nio.file.Path file = dir.resolve("moogs_structures.json");
+            java.nio.file.Path temp = dir.resolve("moogs_structures.json.tmp");
+            java.nio.file.Files.writeString(file, "{\"presets\":{\"moogs_structures\":{\"msl_test_preset\":false}}}");
+            MslConfig.get().loadAndSync(dir, Map.of("moogs_structures", Map.of("msl_test_preset", false)));
+            String before = java.nio.file.Files.readString(file);
+            java.nio.file.Files.createDirectories(temp);
+            java.nio.file.Files.writeString(temp.resolve("in_the_way"), "a folder where the temporary file goes");
+            MslConfig.get().setButtonHiddenAndSave(button, true);
+            if (!java.nio.file.Files.readString(file).equals(before)) {
+                wrong.add("a save that couldn't write its temporary file changed the settings file anyway");
+            }
+            java.nio.file.Files.delete(temp.resolve("in_the_way"));
+            java.nio.file.Files.delete(temp);
+            MslConfig.get().setButtonHiddenAndSave(button, true);
+            if (!java.nio.file.Files.readString(file).contains(button)) {
+                wrong.add("once the way was clear, the save still didn't reach the file");
+            }
+            if (java.nio.file.Files.exists(temp)) {
+                wrong.add("the temporary file was left behind");
+            }
+        } catch (java.io.IOException e) {
+            wrong.add("couldn't use a scratch config folder: " + e);
+        } finally {
+            ReplaceVanillaManager.reloadConfig();
+        }
+        finish(helper, wrong);
+    }
 
     //? if <1.21.5 {
     /**
