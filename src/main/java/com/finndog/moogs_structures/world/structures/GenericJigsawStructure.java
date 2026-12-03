@@ -282,15 +282,15 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
 
     /**
      * The start's box, which decides the chunks that find this structure. Like the game does for its own terrain
-     * adaptation, it reaches as far as MSL's ground around the pieces: the enhanced terrain adaptation's kernel, the
-     * carver guard's skirt, and on 1.20 to 1.20.4 the encapsulate shell. Otherwise those stop at the first chunk past
-     * the pieces in a flat wall. Pieces with their own adaptation widen it further once the pieces are known
-     * ({@link com.finndog.moogs_structures.world.structures.terrainadaptation.beardifier.EnhancedBeardifierHelper#pieceOverrideKernelRadius}).
+     * adaptation, it reaches as far as MSL's ground around the pieces: the enhanced terrain adaptation's kernel and
+     * padding, the carver guard's skirt, and on 1.20 to 1.20.4 the encapsulate shell. Otherwise those stop at the
+     * first chunk past the pieces in a flat wall. Pieces with their own adaptation widen it further once the pieces are known
+     * ({@link com.finndog.moogs_structures.world.structures.terrainadaptation.beardifier.EnhancedBeardifierHelper#pieceOverrideReach}).
      */
     @Override
     public BoundingBox adjustBoundingBox(BoundingBox box) {
         BoundingBox adjusted = super.adjustBoundingBox(box);
-        int reach = this.enhancedTerrainAdaptation.getKernelRadius();
+        int reach = this.enhancedTerrainAdaptation.getHorizontalReach();
         if (this.protectFromCarvers.isPresent()) {
             reach = Math.max(reach, CarverGuard.REACH);
         }

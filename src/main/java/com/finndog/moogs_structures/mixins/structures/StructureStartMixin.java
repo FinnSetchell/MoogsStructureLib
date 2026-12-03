@@ -46,11 +46,11 @@ public abstract class StructureStartMixin {
         if (!(structure instanceof EnhancedTerrainAdaptationStructure)) {
             return adjusted;
         }
-        int radius = EnhancedBeardifierHelper.pieceOverrideKernelRadius(this.getPieces());
-        if (radius <= 0) {
+        int pieceReach = EnhancedBeardifierHelper.pieceOverrideReach(this.getPieces());
+        if (pieceReach <= 0) {
             return adjusted;
         }
-        BoundingBox reach = box.inflatedBy(radius);
+        BoundingBox reach = box.inflatedBy(pieceReach);
         return new BoundingBox(
                 Math.min(adjusted.minX(), reach.minX()), Math.min(adjusted.minY(), reach.minY()), Math.min(adjusted.minZ(), reach.minZ()),
                 Math.max(adjusted.maxX(), reach.maxX()), Math.max(adjusted.maxY(), reach.maxY()), Math.max(adjusted.maxZ(), reach.maxZ()));

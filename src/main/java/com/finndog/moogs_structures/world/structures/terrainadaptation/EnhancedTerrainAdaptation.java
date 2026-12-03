@@ -108,6 +108,14 @@ public class EnhancedTerrainAdaptation {
     public Padding getPadding() { return this.padding; }
     public int getKernelSize() { return this.kernelSize; }
     public int getKernelRadius() { return this.kernelSize / 2; }
+
+    /**
+     * How far sideways past a piece's box this adaptation can shape the ground: the kernel's radius past the box
+     * grown by padding. x/z padding turns with the piece, so the larger of the two counts on every side.
+     */
+    public int getHorizontalReach() {
+        return this.getKernelRadius() + Math.max(0, Math.max(this.padding.x(), this.padding.z()));
+    }
     public int getKernelDistance() { return this.kernelDistance; }
     public float[] getKernel() { return this.kernel; }
     public Optional<Band> getBand() { return this.band; }
