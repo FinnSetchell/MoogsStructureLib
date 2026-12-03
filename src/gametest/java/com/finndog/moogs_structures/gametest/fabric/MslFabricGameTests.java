@@ -1,6 +1,10 @@
 package com.finndog.moogs_structures.gametest.fabric;
 
+import com.finndog.moogs_structures.config.ReplaceVanillaManager;
 import com.finndog.moogs_structures.gametest.EntityFacingCheck;
+//? if >=1.20.6 {
+import com.finndog.moogs_structures.gametest.HangingEntityCheck;
+//?}
 import com.finndog.moogs_structures.gametest.SpawnerMobNbtCheck;
 //? if <1.21.6 {
 import com.finndog.moogs_structures.gametest.PlacingNoteCheck;
@@ -15,7 +19,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 /*import net.minecraft.network.chat.Component;
 *///?}
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
 //? if >=26.3 {
 /*import com.finndog.moogs_structures.compat.LegacyDataUpgrader;
 import com.google.gson.JsonElement;
@@ -23,7 +31,6 @@ import com.google.gson.JsonParser;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import java.util.ArrayList;
 *///?}
 
 /**
@@ -60,6 +67,67 @@ public class MslFabricGameTests {
         finish(helper, PlacingNoteCheck.run(helper));
     }
     //?}
+
+    //? if >=1.20.6 {
+    //? if <1.21.5 {
+    @GameTest(template = "moogs_structures:msl_arena")
+    //?} else {
+    /*@GameTest(structure = "moogs_structures:msl_arena", maxTicks = 100)
+    *///?}
+    public void hangingEntitiesKeepTheirPlace(GameTestHelper helper) {
+        finish(helper, HangingEntityCheck.run(helper));
+    }
+    //?}
+
+    /**
+     * Two mods that use MSL can each turn the other's structures off. This test mod's own replace_vanilla.json turns
+     * one of MSL's off through the loader's real scan of mod manifests; then MSL's list and this mod's are read in both
+     * orders. Each turns the other's structure off, and one both list is put down to the same mod (the first by id)
+     * whichever is read first.
+     */
+    //? if <1.21.5 {
+    @GameTest(template = "moogs_structures:msl_arena")
+    //?} else {
+    /*@GameTest(structure = "moogs_structures:msl_arena", maxTicks = 100)
+    *///?}
+    public void modsTurnEachOthersStructuresOff(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        String msl = "moogs_structures";
+        String mine = "moogs_structures_gametest";
+        ResourceLocation mslStructure = ResourceLocation.tryParse(msl + ":msl_gametest_off_by_tests");
+        ResourceLocation myStructure = ResourceLocation.tryParse(mine + ":tower");
+        ResourceLocation shared = ResourceLocation.tryParse(mine + ":shared");
+        expectDisabledBy(mslStructure, mine, "from the mod scan", wrong);
+        String mslList = "{\"disables\":[\"" + myStructure + "\",\"" + shared + "\"]}";
+        String myList = "{\"disables\":[\"" + mslStructure + "\",\"" + shared + "\"]}";
+        try {
+            java.lang.reflect.Method parse = ReplaceVanillaManager.class.getDeclaredMethod("parseManifest", String.class, String.class);
+            parse.setAccessible(true);
+            java.lang.reflect.Field disabled = ReplaceVanillaManager.class.getDeclaredField("DISABLED");
+            disabled.setAccessible(true);
+            for (boolean mslFirst : new boolean[]{true, false}) {
+                String when = mslFirst ? "MSL's list read first" : "this mod's list read first";
+                ((Map<?, ?>) disabled.get(null)).clear();
+                parse.invoke(null, mslFirst ? msl : mine, mslFirst ? mslList : myList);
+                parse.invoke(null, mslFirst ? mine : msl, mslFirst ? myList : mslList);
+                expectDisabledBy(myStructure, msl, when, wrong);
+                expectDisabledBy(mslStructure, mine, when, wrong);
+                expectDisabledBy(shared, msl, when, wrong);
+            }
+        } catch (ReflectiveOperationException e) {
+            wrong.add("couldn't read the lists: " + e);
+        } finally {
+            ReplaceVanillaManager.init();
+        }
+        finish(helper, wrong);
+    }
+
+    private static void expectDisabledBy(ResourceLocation structure, String modid, String when, List<String> wrong) {
+        Optional<ReplaceVanillaManager.Disable> by = ReplaceVanillaManager.disabledBy(structure);
+        if (by.isEmpty() || !by.get().modid().equals(modid)) {
+            wrong.add(when + ": " + structure + " turned off by " + by.map(ReplaceVanillaManager.Disable::modid).orElse("no mod") + ", not " + modid);
+        }
+    }
 
     // 26.3 rewrites pre-26.3 data on the fly only for MSL and the mods that depend on it. The same old loot table from
     // any other pack (vanilla, another mod, a world datapack) must come back exactly as written.
