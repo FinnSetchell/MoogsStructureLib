@@ -55,8 +55,16 @@ public class TrialSpawnerRandomizingProcessor extends StructureProcessor {
 /*public class TrialSpawnerRandomizingProcessor implements StructureProcessor {
 *///?}
 
-    /** Each trial spawner config already reported missing, so a spawner placed many times warns once. */
+    /**
+     * Each trial spawner config already reported missing, so a spawner placed many times warns once per data load
+     * (a world opening or /reload), which may have added or taken away configs.
+     */
     private static final Set<String> MISSING_REPORTED = ConcurrentHashMap.newKeySet();
+
+    /** Lets each missing config be reported again: called on every data load. */
+    public static void forgetReportedMissing() {
+        MISSING_REPORTED.clear();
+    }
 
     //? if <26.2 {
     public static final MapCodec<TrialSpawnerRandomizingProcessor> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(

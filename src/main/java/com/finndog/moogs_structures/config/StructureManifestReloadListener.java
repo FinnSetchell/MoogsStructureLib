@@ -1,6 +1,9 @@
 package com.finndog.moogs_structures.config;
 
 import com.finndog.moogs_structures.MoogsStructuresCommon;
+//? if >=1.21.1 {
+import com.finndog.moogs_structures.world.processors.TrialSpawnerRandomizingProcessor;
+//?}
 import net.minecraft.resources.ResourceLocation;
 //? if <1.21.5 {
 import net.minecraft.server.packs.resources.PreparableReloadListener;
@@ -29,7 +32,8 @@ import java.util.concurrent.Executor;
  * On server-data reload (world load or /reload) re-scans every data pack - mod jars AND datapacks -
  * for data/&lt;namespace&gt;/moogs_structures/replace_vanilla.json and rebuilds the config screen's
  * structure list. This lets datapacks declare structures for the Disable / spacing / preview screen,
- * not just bundled mods. The mod-init scan remains the pre-world baseline.
+ * not just bundled mods. The mod-init scan remains the pre-world baseline. It also lets the trial spawner
+ * processor report missing configs again, as the reload may have changed them.
  */
 //? if <1.21.5 {
 public class StructureManifestReloadListener implements PreparableReloadListener {
@@ -77,6 +81,9 @@ public class StructureManifestReloadListener implements PreparableReloadListener
                     // Re-read config on datapack reload so /reload applies preset/disable/spacing
                     // changes to newly generated chunks without a full world reload.
                     ReplaceVanillaManager.reloadConfig();
+                    //? if >=1.21.1 {
+                    TrialSpawnerRandomizingProcessor.forgetReportedMissing();
+                    //?}
                 }, applyExecutor);
                                           //?} else {
     /*protected void apply(Prepared prepared, ResourceManager manager, ProfilerFiller profiler) {
@@ -84,6 +91,7 @@ public class StructureManifestReloadListener implements PreparableReloadListener
         // Re-read config on datapack reload so /reload applies preset/disable/spacing
         // changes to newly generated chunks without a full world reload.
         ReplaceVanillaManager.reloadConfig();
+        TrialSpawnerRandomizingProcessor.forgetReportedMissing();
                                           *///?}
     }
 
