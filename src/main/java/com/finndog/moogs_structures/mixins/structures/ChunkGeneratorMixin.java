@@ -2,6 +2,9 @@ package com.finndog.moogs_structures.mixins.structures;
 
 import com.finndog.moogs_structures.config.ReplaceVanillaManager;
 import com.finndog.moogs_structures.replacement.ReplacementAliases;
+import com.finndog.moogs_structures.world.structures.placements.AdvancedRandomSpread;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.datafixers.util.Pair;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.BlockPos;
@@ -34,9 +37,11 @@ import net.minecraft.world.level.biome.Biome;
 //?}
 import net.minecraft.world.level.biome.MobSpawnSettings;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSpawnOverride;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 import org.apache.commons.lang3.mutable.MutableBoolean;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -54,6 +59,7 @@ import java.util.function.Predicate;
 /**
  * Lets a replacement structure spawn what the vanilla structure it stands in for would have spawned,
  * and points structure searches (/locate, explorer maps, dolphins, eyes of ender) at the replacement.
+ * Those searches also skip MSL sets that are turned off.
  */
 @Mixin(ChunkGenerator.class)
 public class ChunkGeneratorMixin {
@@ -187,6 +193,28 @@ public class ChunkGeneratorMixin {
         // Safe to re-enter: the replacement ids have no alias of their own, so the second call runs vanilla.
         ChunkGenerator self = (ChunkGenerator) (Object) this;
         cir.setReturnValue(self.findNearestMapStructure(serverLevel, HolderSet.direct(List.copyOf(redirected)), blockPos, searchRadius, skipKnownStructures));
+    }
+
+    /**
+     * A structure search (/locate, explorer maps, dolphins, eyes of ender) leaves out MSL's sets that are turned off
+     * ({@link AdvancedRandomSpread#isDisabled()}), so with nothing else to search it finds nothing at once. Otherwise
+     * vanilla reads every candidate chunk's saved structure data before the placement says no, tens of thousands of
+     * them, which in land never visited makes an empty region file for each region in range. Other placements,
+     * vanilla's and other mods', are searched as before.
+     */
+    @WrapOperation(
+            method = "findNearestMapStructure(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/HolderSet;Lnet/minecraft/core/BlockPos;IZ)Lcom/mojang/datafixers/util/Pair;",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/chunk/ChunkGeneratorStructureState;getPlacementsForStructure(Lnet/minecraft/core/Holder;)Ljava/util/List;")
+    )
+    private List<StructurePlacement> moogs_structures_skipTurnedOffSets(ChunkGeneratorStructureState state, Holder<Structure> structure,
+                                                                       Operation<List<StructurePlacement>> original) {
+        List<StructurePlacement> placements = original.call(state, structure);
+        if (placements.stream().noneMatch(ChunkGeneratorMixin::moogs_structures_turnedOff)) return placements;
+        return placements.stream().filter(placement -> !moogs_structures_turnedOff(placement)).toList();
+    }
+
+    private static boolean moogs_structures_turnedOff(StructurePlacement placement) {
+        return placement instanceof AdvancedRandomSpread spread && spread.isDisabled();
     }
 
     /**

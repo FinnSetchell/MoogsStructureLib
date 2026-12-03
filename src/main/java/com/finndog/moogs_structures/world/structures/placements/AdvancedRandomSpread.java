@@ -311,11 +311,11 @@ public class AdvancedRandomSpread extends RandomSpreadStructurePlacement {
 
     //? if >=1.20.6 {
     /**
-     * The game asks this before it tries a chunk for a structure search (/locate, explorer maps, dolphins, eyes of
-     * ender, other mods' searches), after looking for a start already there and before the structure lays itself
-     * out or the chunk is loaded. A disabled set says no here, so a search for its structures costs nothing per
-     * chunk instead of a layout and a chunk load that can only find nothing. A start made before the set was
-     * turned off is still found. Generation asks it too, through isStructureChunk.
+     * The game asks this before it tries a chunk for a structure search, after looking for a start already there
+     * and before the structure lays itself out or the chunk is loaded. A disabled set says no here, so a search
+     * that still reaches its chunks (another mod's own search) costs no layout or chunk load. Vanilla's searches
+     * (/locate, explorer maps, dolphins, eyes of ender) leave a disabled set out before any chunk (ChunkGeneratorMixin).
+     * Generation asks it too, through isStructureChunk.
      */
     @Override
     public boolean applyAdditionalChunkRestrictions(int x, int z, long seed) {

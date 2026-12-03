@@ -16,12 +16,14 @@ import com.finndog.moogs_structures.world.structures.pieces.PieceLimitedJigsawMa
 import com.finndog.moogs_structures.world.structures.CarverGuard;
 import com.finndog.moogs_structures.world.structures.GenericJigsawStructure;
 import com.finndog.moogs_structures.world.structures.GenericNetherJigsawStructure;
+import com.finndog.moogs_structures.MoogsStructuresCommon;
 import com.finndog.moogs_structures.world.structures.placements.AdvancedRandomSpread;
 import com.finndog.moogs_structures.world.structures.pieces.VersionAwareSinglePoolElement;
 import com.finndog.moogs_structures.world.structures.terrainadaptation.AdaptationArea;
 import com.finndog.moogs_structures.world.structures.terrainadaptation.EnhancedTerrainAdaptation;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
+import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
 import com.mojang.serialization.JsonOps;
@@ -233,6 +235,7 @@ public class MslGameTests {
         tests.put("cached_height_matches_the_generator", MslGameTests::cachedHeightMatchesTheGenerator);
         tests.put("height_cache_lets_go_of_a_closed_world", MslGameTests::heightCacheLetsGoOfAClosedWorld);
         tests.put("spawner_mobs_keep_their_nbt", MslGameTests::spawnerMobsKeepTheirNbt);
+        tests.put("turned_off_search_looks_at_no_chunk", MslGameTests::turnedOffSearchLooksAtNoChunk);
         //? if <1.21.6 {
         tests.put("placing_note_cleared_on_failure", MslGameTests::placingNoteClearedOnFailure);
         //?}
@@ -2050,6 +2053,78 @@ public class MslGameTests {
             ReplaceVanillaManager.setPresetEnabled(preset.get(), was);
         }
         finish(helper, wrong);
+    }
+
+    /**
+     * A search for a structure whose only set is turned off ends at once with nothing, looking at no chunk: from land
+     * nobody has been to, at /locate's radius, it takes under a second and leaves no region file behind (the game
+     * makes an empty one for every region whose saved chunks it reads). The test manifest turns msl_test_off_search off.
+     * The flat test world searches only the sets its preset lists, so the set is added to the world's for the search.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void turnedOffSearchLooksAtNoChunk(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        ServerLevel level = helper.getLevel();
+        Holder<Structure> structure = level.registryAccess().lookupOrThrow(Registries.STRUCTURE)
+                .getOrThrow(ResourceKey.create(Registries.STRUCTURE, id("msl_test_off_search")));
+        StructurePlacement placement = level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET)
+                .getOrThrow(ResourceKey.create(Registries.STRUCTURE_SET, id("msl_test_off_search"))).value().placement();
+        if (!(placement instanceof AdvancedRandomSpread spread) || !spread.isDisabled()) {
+            wrong.add("the test set isn't an MSL set turned off: " + placement);
+            finish(helper, wrong);
+            return;
+        }
+        var state = level.getChunkSource().getGeneratorState();
+        Map<Structure, List<StructurePlacement>> placements = placementsForStructure(state);
+        // Somewhere new each run, millions of blocks out, where no chunk has been saved.
+        int far = -1_000_000 * (2 + (int) (System.nanoTime() % 20 + 20) % 20);
+        BlockPos from = new BlockPos(far, 64, -far);
+        java.nio.file.Path world = level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+        long regionsBefore = regionFiles(world);
+        long start = System.nanoTime();
+        Pair<BlockPos, Holder<Structure>> found;
+        placements.put(structure.value(), List.of(placement));
+        try {
+            found = level.getChunkSource().getGenerator().findNearestMapStructure(level, HolderSet.direct(structure), from, 100, false);
+        } finally {
+            placements.remove(structure.value());
+        }
+        long millis = (System.nanoTime() - start) / 1_000_000;
+        long made = regionFiles(world) - regionsBefore;
+        MoogsStructuresCommon.LOGGER.info("MSL game test: the turned-off search took {} ms and made {} region files", millis, made);
+        if (found != null) {
+            wrong.add("found one at " + found.getFirst());
+        }
+        if (millis >= 1000) {
+            wrong.add("the search took " + millis + " ms");
+        }
+        if (made != 0) {
+            wrong.add("the search made " + made + " region files");
+        }
+        finish(helper, wrong);
+    }
+
+    /** The world's structures and the sets that place them, filled once the world's sets are worked out. */
+    @SuppressWarnings("unchecked")
+    private static Map<Structure, List<StructurePlacement>> placementsForStructure(net.minecraft.world.level.chunk.ChunkGeneratorStructureState state) {
+        state.ensureStructuresGenerated();
+        try {
+            java.lang.reflect.Field field = state.getClass().getDeclaredField("placementsForStructure");
+            field.setAccessible(true);
+            return (Map<Structure, List<StructurePlacement>>) field.get(state);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("can't reach the world's structure placements", e);
+        }
+    }
+
+    private static long regionFiles(java.nio.file.Path world) {
+        try (Stream<java.nio.file.Path> files = java.nio.file.Files.walk(world)) {
+            return files.filter(f -> f.toString().endsWith(".mca")).count();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     /**
