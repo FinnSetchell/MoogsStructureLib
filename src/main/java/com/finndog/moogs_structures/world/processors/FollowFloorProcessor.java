@@ -1,6 +1,7 @@
 package com.finndog.moogs_structures.world.processors;
 
 import com.finndog.moogs_structures.mixins.structures.SinglePoolElementAccessor;
+import com.finndog.moogs_structures.utils.GeneralUtils;
 import com.finndog.moogs_structures.world.structures.pieces.VersionAwareSinglePoolElement;
 import com.finndog.moogs_structures.world.structures.terrainadaptation.AdaptationArea;
 import com.finndog.moogs_structures.world.structures.terrainadaptation.AdaptationArea.ColumnRect;
@@ -21,7 +22,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -380,7 +380,7 @@ public class FollowFloorProcessor extends StructureEntityProcessor {
             }
             CarvedTerrain.Mask carved = mask;
             NoiseColumn terrain = generator.getBaseColumn(x, z, level, randomState);
-            IntPredicate rock = y -> isRock(terrain.getBlock(y));
+            IntPredicate rock = y -> GeneralUtils.isRock(terrain.getBlock(y));
             if (this.findShift(level, baseY, y -> rock.test(y) && !carved.isCarved(x, y, z)) == NO_FLOOR) {
                 hollow++;
             }
@@ -393,11 +393,6 @@ public class FollowFloorProcessor extends StructureEntityProcessor {
             }
         }
         return false;
-    }
-
-    /** Terrain before carving holds only the dimension's stone, its fluids and air. */
-    private static boolean isRock(BlockState state) {
-        return !state.isAir() && state.getFluidState().isEmpty();
     }
 
     /**

@@ -11,7 +11,6 @@ import com.finndog.moogs_structures.world.structures.codecs.YRangeAllowance;
 import com.finndog.moogs_structures.world.structures.terrainadaptation.EnhancedTerrainAdaptation;
 //?}
 import com.google.common.collect.Maps;
-import com.mojang.datafixers.util.Either;
 import com.mojang.datafixers.util.Pair;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.DataResult;
@@ -253,31 +252,28 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
 
     /**
      * A hanging structure, or one that judges its footprint in liquid, is laid out as soon as its spot is picked,
-     * because whether every piece hangs clear (checked in {@link #postLayoutAdjustments}) or how much of the start
-     * piece sits in liquid decides whether the spot is used at all, and {@code /locate} has to get the same answer.
-     * The laid-out pieces are kept, so they are not laid out twice. Everything it reads is the terrain before caves
-     * are carved, so the answer only depends on the seed.
+     * because whether every piece hangs clear (checked in {@link #postLayoutAdjustments}, which leaves no pieces when
+     * one doesn't) or how much of the start piece sits in liquid decides whether the spot is used at all, and
+     * {@code /locate} has to get the same answer. Everything it reads is the terrain before caves are carved, so the
+     * answer only depends on the seed.
      */
     @Override
-    public Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
-        Optional<GenerationStub> stub = super.findGenerationPoint(context);
-        boolean judgesFootprint = this.minFootprintInLiquid.isPresent() || this.maxFootprintInLiquidAtBase.isPresent();
-        if ((this.searchDirection != LAND_SEARCH_DIRECTION.CEILING && !judgesFootprint) || stub.isEmpty()) {
-            return stub;
+    protected boolean judgesLayout() {
+        return this.hangsFromCeiling() || this.minFootprintInLiquid.isPresent() || this.maxFootprintInLiquidAtBase.isPresent() || super.judgesLayout();
+    }
+
+    @Override
+    protected boolean layoutFits(GenerationContext context, StructurePiecesBuilder pieces) {
+        if (!super.layoutFits(context, pieces)) {
+            return false;
         }
-        StructurePiecesBuilder pieces = stub.get().getPiecesBuilder();
-        if (pieces.isEmpty()) {
-            return Optional.empty();
+        if (this.minFootprintInLiquid.isEmpty() && this.maxFootprintInLiquidAtBase.isEmpty()) {
+            return true;
         }
-        if (judgesFootprint) {
-            // The start piece is the first piece laid out, already at its final height.
-            double share = footprintInLiquidAtBase(context, pieces.build().pieces().get(0).getBoundingBox());
-            if ((this.minFootprintInLiquid.isPresent() && share < this.minFootprintInLiquid.get())
-                    || (this.maxFootprintInLiquidAtBase.isPresent() && share > this.maxFootprintInLiquidAtBase.get())) {
-                return Optional.empty();
-            }
-        }
-        return Optional.of(new GenerationStub(stub.get().position(), Either.right(pieces)));
+        // The start piece is the first piece laid out, already at its final height.
+        double share = footprintInLiquidAtBase(context, pieces.build().pieces().get(0).getBoundingBox());
+        return (this.minFootprintInLiquid.isEmpty() || share >= this.minFootprintInLiquid.get())
+                && (this.maxFootprintInLiquidAtBase.isEmpty() || share <= this.maxFootprintInLiquidAtBase.get());
     }
 
     /**
@@ -288,18 +284,10 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
      * column instead, which in the Nether is the bedrock roof.
      */
     public static double footprintInLiquidAtBase(GenerationContext context, BoundingBox box) {
-        int[] xs = footprintSamples(box.minX(), box.maxX());
-        int[] zs = footprintSamples(box.minZ(), box.maxZ());
-        int wet = 0;
-        for (int x : xs) {
-            for (int z : zs) {
-                NoiseColumn column = context.chunkGenerator().getBaseColumn(x, z, context.heightAccessor(), context.randomState());
-                if (!column.getBlock(box.minY()).getFluidState().isEmpty() || !column.getBlock(box.minY() - 1).getFluidState().isEmpty()) {
-                    wet++;
-                }
-            }
-        }
-        return (double) wet / (xs.length * zs.length);
+        return footprintShare(box, (x, z) -> {
+            NoiseColumn column = context.chunkGenerator().getBaseColumn(x, z, context.heightAccessor(), context.randomState());
+            return !column.getBlock(box.minY()).getFluidState().isEmpty() || !column.getBlock(box.minY() - 1).getFluidState().isEmpty();
+        });
     }
 
     /** Whether this structure hangs from a ceiling. */

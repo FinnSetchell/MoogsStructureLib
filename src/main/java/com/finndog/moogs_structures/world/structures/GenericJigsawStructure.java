@@ -74,6 +74,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.function.BiPredicate;
 import java.util.function.Consumer;
 
 public class GenericJigsawStructure extends Structure implements EnhancedTerrainAdaptationStructure {
@@ -379,22 +380,29 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
     }
 
     /**
-     * {@code max_footprint_in_liquid}: the share of the columns under this box that {@link #isColumnInLiquid},
-     * read on an even grid over the box with its edges and corners, at most {@value #FOOTPRINT_SAMPLES_PER_SIDE}
-     * a side.
+     * {@code max_footprint_in_liquid}: the share of the columns under this box that {@link #isColumnInLiquid}, on
+     * the {@link #footprintShare} grid.
      */
     public static double footprintInLiquid(GenerationContext context, BoundingBox box) {
+        return footprintShare(box, (x, z) -> isColumnInLiquid(context, x, z));
+    }
+
+    /**
+     * The share of the columns under this box that pass {@code test}, read on an even grid over the box with its
+     * edges and corners, at most {@value #FOOTPRINT_SAMPLES_PER_SIDE} a side.
+     */
+    public static double footprintShare(BoundingBox box, BiPredicate<Integer, Integer> test) {
         int[] xs = footprintSamples(box.minX(), box.maxX());
         int[] zs = footprintSamples(box.minZ(), box.maxZ());
-        int wet = 0;
+        int passed = 0;
         for (int x : xs) {
             for (int z : zs) {
-                if (isColumnInLiquid(context, x, z)) {
-                    wet++;
+                if (test.test(x, z)) {
+                    passed++;
                 }
             }
         }
-        return (double) wet / (xs.length * zs.length);
+        return (double) passed / (xs.length * zs.length);
     }
 
     /** Evenly spaced columns from {@code min} to {@code max}, both included and none twice, at most {@value #FOOTPRINT_SAMPLES_PER_SIDE}. */
@@ -561,8 +569,7 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
                 this.liquidSettings,
                 //?}
                 (structurePiecesBuilder, pieces) -> postLayoutAdjustments(structurePiecesBuilder, context, offsetY, blockpos, finalTopClipOff, finalBottomClipOff, pieces));
-        boolean judgesLayout = this.fullySubmerged || this.maxFootprintInLiquid.isPresent();
-        return judgesLayout ? stub.flatMap(found -> judgedLayout(context, found)) : stub;
+        return this.judgesLayout() ? stub.flatMap(found -> judgedLayout(context, found)) : stub;
     }
 
     /**
@@ -575,21 +582,29 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
      *     is one below sea level).</li>
      *     <li>{@code max_footprint_in_liquid}: no more than that share of the start piece's footprint is over liquid.</li>
      * </ul>
+     * Structure types with checks of their own add them in {@link #judgesLayout} and {@link #layoutFits}.
      */
     private Optional<GenerationStub> judgedLayout(GenerationContext context, GenerationStub stub) {
         StructurePiecesBuilder pieces = stub.getPiecesBuilder();
-        if (pieces.isEmpty()) {
-            return Optional.empty();
-        }
-        if (this.fullySubmerged && pieces.getBoundingBox().maxY() > context.chunkGenerator().getSeaLevel() - 2) {
-            return Optional.empty();
-        }
-        // The start piece is the first piece laid out.
-        if (this.maxFootprintInLiquid.isPresent()
-                && footprintInLiquid(context, pieces.build().pieces().get(0).getBoundingBox()) > this.maxFootprintInLiquid.get()) {
+        if (pieces.isEmpty() || !this.layoutFits(context, pieces)) {
             return Optional.empty();
         }
         return Optional.of(new GenerationStub(stub.position(), Either.right(pieces)));
+    }
+
+    /** Whether the laid-out structure is judged before its spot is offered ({@link #judgedLayout}). */
+    protected boolean judgesLayout() {
+        return this.fullySubmerged || this.maxFootprintInLiquid.isPresent();
+    }
+
+    /** Whether the laid-out pieces, none of them missing, pass the checks {@link #judgedLayout} lists. */
+    protected boolean layoutFits(GenerationContext context, StructurePiecesBuilder pieces) {
+        if (this.fullySubmerged && pieces.getBoundingBox().maxY() > context.chunkGenerator().getSeaLevel() - 2) {
+            return false;
+        }
+        // The start piece is the first piece laid out.
+        return this.maxFootprintInLiquid.isEmpty()
+                || footprintInLiquid(context, pieces.build().pieces().get(0).getBoundingBox()) <= this.maxFootprintInLiquid.get();
     }
 
     /**

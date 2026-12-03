@@ -417,8 +417,8 @@ public final class GeneralUtils {
         return false;
     }
 
-    /** The terrain before carving holds only the dimension's stone, its fluids and air. */
-    private static boolean isRock(BlockState state) {
+    /** Rock in the terrain before carving, which holds only the dimension's stone, its fluids and air. */
+    public static boolean isRock(BlockState state) {
         return !state.isAir() && state.getFluidState().isEmpty();
     }
 
