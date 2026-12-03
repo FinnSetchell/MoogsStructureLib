@@ -1483,24 +1483,30 @@ public class MslGameTests {
                 wrong.add("a structure without protect_from_carvers or terrain adaptation has a wider box than its piece");
             }
         }
-        // The same for the enhanced terrain adaptation, which reaches its kernel's radius past the pieces: the
-        // structure's own, and a piece's own override that reaches further than the structure's.
+        // The same for the enhanced terrain adaptation, which reaches its kernel's radius past the pieces grown by
+        // their x/z padding: the structure's own, and a piece's own override that reaches further than the
+        // structure's. Padding turns with the piece, so the larger of x and z counts on every side.
         String kernel = "{\"kernel_size\":46,\"kernel_distance\":6,\"top\":\"bury\",\"bottom\":\"carve\"}";
+        String padded = "{\"kernel_size\":46,\"kernel_distance\":6,\"top\":\"bury\",\"bottom\":\"carve\",\"padding\":{\"x\":3,\"z\":1,\"top\":4,\"bottom\":0}}";
         String small = "{\"kernel_size\":12,\"kernel_distance\":6,\"top\":\"bury\",\"bottom\":\"carve\"}";
-        StructureStart shaped = laidOutStart(helper, flat, netherJson("guarded", land + ",\"protect_from_carvers\":6,\"enhanced_terrain_adaptation\":" + kernel), chunk, wrong);
-        String overridden = netherJson("guarded", land + ",\"enhanced_terrain_adaptation\":" + small).replace(
+        // A structure with the small kernel whose one piece has this adaptation of its own.
+        java.util.function.Function<String, String> pieceOwn = adaptation -> netherJson("guarded", land + ",\"enhanced_terrain_adaptation\":" + small).replace(
                 "\"element_type\":\"minecraft:single_pool_element\"",
-                "\"element_type\":\"moogs_structures:mirroring_single_pool_element\",\"mirror\":\"NONE\",\"enhanced_terrain_adaptation\":" + kernel);
-        StructureStart byPiece = laidOutStart(helper, flat, overridden, chunk, wrong);
-        for (StructureStart start : new StructureStart[]{shaped, byPiece}) {
-            if (start == null) {
+                "\"element_type\":\"moogs_structures:mirroring_single_pool_element\",\"mirror\":\"NONE\",\"enhanced_terrain_adaptation\":" + adaptation);
+        record Reach(StructureStart start, int blocks, String what) {}
+        List<Reach> reaches = Arrays.asList(
+                new Reach(laidOutStart(helper, flat, netherJson("guarded", land + ",\"protect_from_carvers\":6,\"enhanced_terrain_adaptation\":" + kernel), chunk, wrong), 23, "the structure's kernel"),
+                new Reach(laidOutStart(helper, flat, pieceOwn.apply(kernel), chunk, wrong), 23, "a piece's own kernel"),
+                new Reach(laidOutStart(helper, flat, netherJson("guarded", land + ",\"enhanced_terrain_adaptation\":" + padded), chunk, wrong), 26, "the structure's padded kernel"),
+                new Reach(laidOutStart(helper, flat, pieceOwn.apply(padded), chunk, wrong), 26, "a piece's own padded kernel"));
+        for (Reach reach : reaches) {
+            if (reach.start() == null) {
                 continue;
             }
-            BoundingBox box = start.getBoundingBox();
-            BoundingBox piece = start.getPieces().get(0).getBoundingBox();
-            if (!box.equals(piece.inflatedBy(23))) {
-                wrong.add("the start's box " + box + " isn't the kernel's 23 blocks past " + piece
-                        + (start == shaped ? "" : " for a piece's own adaptation"));
+            BoundingBox box = reach.start().getBoundingBox();
+            BoundingBox piece = reach.start().getPieces().get(0).getBoundingBox();
+            if (!box.equals(piece.inflatedBy(reach.blocks()))) {
+                wrong.add("the start's box " + box + " isn't " + reach.blocks() + " blocks past " + piece + " for " + reach.what());
             }
         }
         // A hanging piece keeps the rock right over it exactly, its footprint only, even without the field.

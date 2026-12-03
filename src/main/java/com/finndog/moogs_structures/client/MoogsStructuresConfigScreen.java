@@ -50,10 +50,19 @@ public final class MoogsStructuresConfigScreen {
             String modName = PlatformConfig.INSTANCE.getModName(preset.modid());
             String tooltip = !preset.description().isEmpty() ? preset.description() : modName != null ? modName : preset.modid();
             // Every stand-in this preset uses is turned off by another mod, so the switch would do nothing: say why.
+            // Its tooltip names the preset's mod above the switch's tooltip, since the mod turning it off often has a
+            // preset of the same name.
             var turnedOff = ReplaceVanillaManager.presetTurnedOffBy(preset);
             if (turnedOff.isPresent()) {
+                String owner = modName != null ? modName : preset.modid();
+                List<Component> lines = new ArrayList<>(List.of(ConfigTooltips.wrap(Component.literal(owner))));
+                if (!owner.equals(tooltip)) {
+                    lines.addAll(List.of(ConfigTooltips.wrap(Component.literal(tooltip))));
+                }
                 category.addEntry(eb.startTextDescription(Component.translatable("moogs_structures.config.turned_off_by", preset.name(), turnedOff.get().modName())
-                        .withStyle(ChatFormatting.GRAY)).build());
+                        .withStyle(ChatFormatting.GRAY))
+                        .setTooltip(lines.toArray(Component[]::new))
+                        .build());
                 continue;
             }
             category.addEntry(eb.startBooleanToggle(Component.literal(preset.name()), ReplaceVanillaManager.isPresetEnabled(preset))

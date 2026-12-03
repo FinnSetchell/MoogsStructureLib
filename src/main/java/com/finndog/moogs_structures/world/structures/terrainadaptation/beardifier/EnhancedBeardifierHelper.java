@@ -48,19 +48,20 @@ import java.util.Optional;
 public class EnhancedBeardifierHelper {
 
     /**
-     * The largest kernel radius any of these pieces' own adaptation overrides asks for, or 0 when none has one. It can
-     * be larger than the structure's own, including when that is NONE, so the start's box reaches it too.
+     * The farthest any of these pieces' own adaptation overrides reaches past its piece
+     * ({@link EnhancedTerrainAdaptation#getHorizontalReach}), or 0 when none has one. It can be farther than the
+     * structure's own, including when that is NONE, so the start's box reaches it too.
      */
-    public static int pieceOverrideKernelRadius(List<StructurePiece> pieces) {
-        int radius = 0;
+    public static int pieceOverrideReach(List<StructurePiece> pieces) {
+        int reach = 0;
         for (StructurePiece piece : pieces) {
             if (piece instanceof PoolElementStructurePiece poolPiece
                     && poolPiece.getElement() instanceof PoolElementAdaptationOverride override
                     && override.moogs_structures_getAdaptationOverride().isPresent()) {
-                radius = Math.max(radius, override.moogs_structures_getAdaptationOverride().get().getKernelRadius());
+                reach = Math.max(reach, override.moogs_structures_getAdaptationOverride().get().getHorizontalReach());
             }
         }
-        return radius;
+        return reach;
     }
 
     public static Beardifier forStructuresInChunk(StructureManager structureManager, ChunkPos chunkPos, Beardifier original) {
@@ -101,16 +102,16 @@ public class EnhancedBeardifierHelper {
             EnhancedTerrainAdaptation structureAdaptation =
                     ((EnhancedTerrainAdaptationStructure) structureStart.getStructure()).getEnhancedTerrainAdaptation();
 
-            // Scan all pieces to find the max kernel radius. Individual pieces may have overrides
-            // with a larger radius than the structure default (including when the default is NONE).
-            int maxKernelRadius = Math.max(structureAdaptation.getKernelRadius(), pieceOverrideKernelRadius(structureStart.getPieces()));
-            if (maxKernelRadius <= 0) {
+            // Scan all pieces to find the farthest reach. Individual pieces may have overrides
+            // reaching farther than the structure default (including when the default is NONE).
+            int maxReach = Math.max(structureAdaptation.getHorizontalReach(), pieceOverrideReach(structureStart.getPieces()));
+            if (maxReach <= 0) {
                 continue;
             }
 
-            // A piece is "nearby" if its bounding box, padded by the max kernel radius, intersects this chunk.
+            // A piece is "nearby" if its bounding box, grown by the farthest reach, intersects this chunk.
             List<StructurePiece> nearbyPieces = structureStart.getPieces().stream()
-                    .filter(structurePiece -> structurePiece.isCloseToChunk(chunkPos, maxKernelRadius))
+                    .filter(structurePiece -> structurePiece.isCloseToChunk(chunkPos, maxReach))
                     .toList();
 
             for (StructurePiece nearbyPiece : nearbyPieces) {
@@ -232,8 +233,13 @@ public class EnhancedBeardifierHelper {
                                                           BoundingBox originalBox) {
         BoundingBox box = originalBox;
         for (EnhancedBeardifierRigid rigid : rigids) {
-            int radius = Math.max(1, rigid.pieceTerrainAdaptation().getKernelRadius());
-            BoundingBox pieceBox = rigid.pieceBoundingBox().inflatedBy(radius);
+            // As far as rigidContribution reaches: past the padding sideways, and round the beard's own rows.
+            EnhancedTerrainAdaptation adaptation = rigid.pieceTerrainAdaptation();
+            BoundingBox piece = rigid.pieceBoundingBox();
+            int sideways = Math.max(1, adaptation.getHorizontalReach());
+            int rows = Math.max(1, beardYReach(adaptation));
+            BoundingBox pieceBox = new BoundingBox(piece.minX() - sideways, Math.min(piece.minY(), beardMinY(piece, adaptation)) - rows, piece.minZ() - sideways,
+                    piece.maxX() + sideways, Math.max(piece.maxY(), beardMaxY(piece, adaptation)) + rows, piece.maxZ() + sideways);
     *///?}
             //? if >=1.21.10 <1.21.11 {
             /*box = box == null ? pieceBox : box.encapsulate(pieceBox);
@@ -339,21 +345,11 @@ public class EnhancedBeardifierHelper {
             return 0;
         }
 
-        int bottomOffset = (int) adaptation.getBottomOffset();
-        int minY;
-        int maxY;
-        if (bandOpt.isPresent()) {
-            // The band overrides any top/bottom padding.
-            int floor = box.minY() + bottomOffset;
-            minY = floor + bandOpt.get().bottom();
-            maxY = floor + bandOpt.get().top();
-        } else {
-            minY = box.minY() + bottomOffset - adaptation.getPadding().bottom();
-            maxY = box.maxY() + bottomOffset + adaptation.getPadding().top();
-        }
+        int minY = beardMinY(box, adaptation);
+        int maxY = beardMaxY(box, adaptation);
         int yDistance = Math.max(0, Math.max(minY - y, y - maxY));
         // Out of the kernel's reach above or below: nothing to add, so skip the column search.
-        if (yDistance >= adaptation.getKernelSize() - adaptation.getKernelRadius()) {
+        if (yDistance >= beardYReach(adaptation)) {
             return 0;
         }
 
@@ -391,6 +387,26 @@ public class EnhancedBeardifierHelper {
         int yDistanceToPieceBottom = y - minY;
 
         return adaptation.computeDensityFactor(xDistance, yDistance, zDistance, yDistanceToPieceBottom) * 0.8D;
+    }
+
+    /** The lowest row a rigid piece's beard is grown from: its floor moved by bottom_offset, less the bottom padding, or the band's bottom. */
+    private static int beardMinY(BoundingBox box, EnhancedTerrainAdaptation adaptation) {
+        int floor = box.minY() + (int) adaptation.getBottomOffset();
+        // The band overrides any top/bottom padding.
+        return adaptation.getBand().isPresent() ? floor + adaptation.getBand().get().bottom() : floor - adaptation.getPadding().bottom();
+    }
+
+    /** The highest row a rigid piece's beard is grown from: its top moved by bottom_offset, plus the top padding, or the band's top. */
+    private static int beardMaxY(BoundingBox box, EnhancedTerrainAdaptation adaptation) {
+        int bottomOffset = (int) adaptation.getBottomOffset();
+        return adaptation.getBand().isPresent()
+                ? box.minY() + bottomOffset + adaptation.getBand().get().top()
+                : box.maxY() + bottomOffset + adaptation.getPadding().top();
+    }
+
+    /** How many rows above or below those rows the kernel still reaches. */
+    private static int beardYReach(EnhancedTerrainAdaptation adaptation) {
+        return adaptation.getKernelSize() - adaptation.getKernelRadius();
     }
 
     private static double junctionContribution(EnhancedJigsawJunction enhancedJigsawJunction, int x, int y, int z) {
