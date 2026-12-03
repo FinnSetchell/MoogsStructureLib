@@ -212,6 +212,7 @@ public class MslGameTests {
         tests.put("liquid_check_at_start_piece_centre", MslGameTests::liquidCheckAtStartPieceCentre);
         tests.put("nether_structures_stay_under_the_roof", MslGameTests::netherStructuresStayUnderTheRoof);
         tests.put("nether_lowest_corner", MslGameTests::netherLowestCorner);
+        tests.put("hanging_structure_placement", MslGameTests::hangingStructurePlacement);
         tests.put("carvers_leave_protected_ground", MslGameTests::carversLeaveProtectedGround);
         tests.put("footprint_in_liquid_share", MslGameTests::footprintInLiquidShare);
         tests.put("nether_footprint_in_liquid", MslGameTests::netherFootprintInLiquid);
@@ -1427,6 +1428,53 @@ public class MslGameTests {
         refused(helper, Structure.DIRECT_CODEC, netherJson("wide", "\"land_search_direction\":\"FIXED_HEIGHT\",\"start_height\":{\"absolute\":40}" + bury), "needs a land search", wrong);
         refused(helper, Structure.DIRECT_CODEC, netherJson("wide", highest + ",\"burying_type\":\"SIDEWAYS\""), "", wrong);
         finish(helper, wrong);
+    }
+
+    /**
+     * land_search_direction CEILING on the Nether type: a 3x4x3 piece hangs with its top right under the highest
+     * ceiling it fits under, read from the terrain before caves. The test terrain has ground to y 60, a ledge of rock
+     * from 71 to 85 and the roof's rock from 118. Under the roof the piece hangs from 114 to 117; ledge_offset_y 2 sets
+     * its top 2 rows into the rock. Its top stays at y 122 or lower, the roof margin: a roof from y 123 lets it hang up
+     * to 122, one from 124 is passed by for the ledge's ceiling (top at 70). Lava under the roof is passed by too. With
+     * no ceiling at all it isn't placed. Over a lava sea it hangs, unless cannot_spawn_in_liquid wants rock under it.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void hangingStructurePlacement(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        buildPiece(helper, ROOF + "hang", new Vec3i(3, 4, 3));
+        String ceiling = "\"land_search_direction\":\"CEILING\",\"start_height\":{\"absolute\":0}";
+        ChunkGenerator roofed = netherTerrain(helper, true);
+        hangs(helper, roofed, ceiling, 114, "under the roof", wrong);
+        hangs(helper, roofed, ceiling + ",\"ledge_offset_y\":2", 116, "with ledge_offset_y 2", wrong);
+        hangs(helper, netherTerrain(helper, (x, y, z) -> y <= 60 || (y >= 71 && y <= 85) || y >= 123), ceiling, 119, "under a roof from y 123", wrong);
+        hangs(helper, netherTerrain(helper, (x, y, z) -> y <= 60 || (y >= 71 && y <= 85) || y >= 124), ceiling, 67, "under a roof from y 124, above the margin", wrong);
+        hangs(helper, netherTerrain(helper, (x, y, z) -> y <= 60 || (y >= 71 && y <= 85) || y >= 118, (x, y, z) -> y >= 112), ceiling, 67, "with lava under the roof", wrong);
+        hangs(helper, netherTerrain(helper, (x, y, z) -> y <= 60), ceiling, null, "with no ceiling", wrong);
+        ChunkGenerator lavaSea = netherTerrain(helper, (x, y, z) -> y >= 118, (x, y, z) -> y <= 32);
+        hangs(helper, lavaSea, ceiling, 114, "over the lava sea", wrong);
+        hangs(helper, lavaSea, ceiling + ",\"cannot_spawn_in_liquid\":true", null, "over the lava sea with cannot_spawn_in_liquid", wrong);
+        finish(helper, wrong);
+    }
+
+    /** Lays out the hanging test piece with these placement fields and checks its base (its top 3 rows up), or that it isn't placed when {@code wantBase} is null. */
+    private static void hangs(GameTestHelper helper, ChunkGenerator terrain, String placement, Integer wantBase, String what, List<String> wrong) {
+        Structure structure = decode(helper, netherJson("hang", placement));
+        Optional<Structure.GenerationStub> stub = structure.findValidGenerationPoint(context(helper, terrain, new ChunkPos(100, 100)));
+        List<StructurePiece> pieces = stub.isEmpty() ? List.of() : stub.get().getPiecesBuilder().build().pieces();
+        if (pieces.isEmpty()) {
+            if (wantBase != null) {
+                wrong.add("hanging " + what + ": not placed, not from y " + wantBase);
+            }
+            return;
+        }
+        BoundingBox box = pieces.get(0).getBoundingBox();
+        if (wantBase == null) {
+            wrong.add("hanging " + what + ": placed from y " + box.minY() + " to " + box.maxY());
+        } else if (box.minY() != wantBase || box.maxY() != wantBase + 3) {
+            wrong.add("hanging " + what + ": from y " + box.minY() + " to " + box.maxY() + ", not " + wantBase + " to " + (wantBase + 3));
+        }
     }
 
     /**
