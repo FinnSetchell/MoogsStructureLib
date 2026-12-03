@@ -1121,7 +1121,7 @@ public class MslGameTests {
                 templates(level), REROLL_SEED, chunk, level, biome -> true);
         *///?}
         return PieceLimitedJigsawManager.assembleJigsawStructure(context, startPool, 2, structure, startPos, false,
-                        heightmap, 1000, -1000, Set.of(), Optional.empty(), Optional.empty(), LiquidSettings.IGNORE_WATERLOGGING, box -> true, (builder, laidOut) -> { })
+                        heightmap, 1000, -1000, Set.of(), Optional.empty(), Optional.empty(), LiquidSettings.IGNORE_WATERLOGGING, (builder, laidOut) -> { })
                 .map(stub -> stub.getPiecesBuilder().build().pieces())
                 .orElse(List.of());
     }

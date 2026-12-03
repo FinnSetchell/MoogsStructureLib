@@ -227,7 +227,7 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
     @Override
     protected boolean isInLiquid(GenerationContext context, BlockPos blockPos) {
         if (this.searchDirection == LAND_SEARCH_DIRECTION.CEILING) {
-            // Decided with the start piece in hand, see startPieceFits.
+            // Decided once the pieces are laid out: postLayoutAdjustments hangs them from a ceiling or drops the spot.
             return false;
         }
         ChunkGenerator chunkGenerator = context.chunkGenerator();
@@ -249,22 +249,6 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
     /** The land search found nothing usable, so placement falls back to sea level (in the Nether, on the lava sea). */
     private static boolean noLand(GenerationContext context, BlockPos land) {
         return land.getY() >= GeneralUtils.getMaxTerrainLimit(context.chunkGenerator()) || land.getY() <= context.chunkGenerator().getSeaLevel() + 1;
-    }
-
-    /**
-     * A structure hanging from a ceiling only spawns where its start piece fits under one, with nothing but air
-     * below the rock for the whole piece. There is no fallback height: anywhere else it would float or sit in
-     * the lava sea.
-     */
-    @Override
-    protected boolean startPieceFits(GenerationContext context, int offsetY, BlockPos blockpos, int topClipOff, int bottomClipOff, BoundingBox startPieceBox) {
-        if (this.searchDirection != LAND_SEARCH_DIRECTION.CEILING) {
-            return true;
-        }
-        // Where postLayoutAdjustments will put it: centred on blockpos, as centerAllPieces does.
-        BlockPos center = startPieceBox.getCenter();
-        BoundingBox placed = startPieceBox.moved(blockpos.getX() - center.getX(), 0, blockpos.getZ() - center.getZ());
-        return this.ceilingTop(context, placed, offsetY, topClipOff, bottomClipOff) != GeneralUtils.NO_CEILING;
     }
 
     /**
@@ -366,7 +350,7 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
             BoundingBox startPieceBox = pieces.get(0).getBoundingBox();
             int top = this.ceilingTop(context, startPieceBox, offsetY, topClipOff, bottomClipOff);
             if (top == GeneralUtils.NO_CEILING) {
-                // Only when a structure with required pieces swapped its start piece for one that doesn't fit.
+                // No ceiling the start piece fits under: the structure isn't placed here.
                 structurePiecesBuilder.clear();
                 return;
             }
