@@ -2,18 +2,12 @@
 
 ---
 
-## [4.1.0] - <release date>
+## [4.1.0] - 2026-12-04
 
 ### Added
 - Structures can now hang from the ceilings of Nether caves
   - Caves no longer cut away the rock a hanging structure hangs from
 - Nether structures can ask for lava or water under them
-
----
-
-## [4.0.0] - 2026-11-16
-
-### Added
 - Structures can now follow uneven ground in the Nether, in caves, and under lava instead of flattening it
   - Ones that would be mostly missing their floor, over a cave, a cliff, or open air, are left out
 - Structures can now shape the ground around just their main part, such as a house or a tree's trunk, so the ground under gardens, paths, and treetops stays natural, and loose parts around a building can follow the slope
