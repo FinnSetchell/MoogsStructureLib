@@ -74,8 +74,12 @@ public class StructureActionsEntry extends TooltipListEntry<Object> {
             previewButton.setY(y);
             //? if <26.1.2 {
             previewButton.render(graphics, mouseX, mouseY, delta);
-            //?} else {
+            //?}
+            //? if >=26.1.2 <26.4 {
             /*previewButton.extractRenderState(extractor, mouseX, mouseY, delta);
+            *///?}
+            //? if >=26.4 {
+            /*previewButton.extractRenderState(extractor);
             *///?}
             stripX += ConfigButtons.PREVIEW_WIDTH + GAP;
         }
@@ -83,10 +87,23 @@ public class StructureActionsEntry extends TooltipListEntry<Object> {
         disableButton.setY(y);
         //? if <26.1.2 {
         disableButton.render(graphics, mouseX, mouseY, delta);
-        //?} else {
+        //?}
+        //? if >=26.1.2 <26.4 {
         /*disableButton.extractRenderState(extractor, mouseX, mouseY, delta);
         *///?}
+        //? if >=26.4 {
+        /*disableButton.extractRenderState(extractor);
+        *///?}
     }
+
+    //? if >=26.4 {
+    /*// 26.4 added the trigger argument; Cloth Config's 26.3 entries only have the old form. Same answer as theirs.
+    @Override
+    public net.minecraft.client.gui.narration.NarratableEntry.NarrationPriority narrationPriority(net.minecraft.client.gui.narration.NarrationTrigger trigger) {
+        return isFocused() ? net.minecraft.client.gui.narration.NarratableEntry.NarrationPriority.FOCUSED
+                : net.minecraft.client.gui.narration.NarratableEntry.NarrationPriority.NONE;
+    }
+    *///?}
 
     @Override
     public Object getValue() {

@@ -899,7 +899,11 @@ public class MslGameTests {
             finish(helper, wrong);
             return;
         }
+        //? if <26.4 {
         BoundingBox firstPick = templates(level).getOrCreate(id(REROLL + "dead_end_big"))
+        //?} else {
+        /*BoundingBox firstPick = templates(level).getOrEmpty(id(REROLL + "dead_end_big"))
+        *///?}
                 .getBoundingBox(new StructurePlaceSettings().setRotation(start.getRotation()), startPos);
         int underFirstPick = ground.applyAsInt(middleX(firstPick), middleZ(firstPick));
         int underItself = ground.applyAsInt(middleX(start.getBoundingBox()), middleZ(start.getBoundingBox()));
@@ -1043,7 +1047,11 @@ public class MslGameTests {
             entity.setFinalState("minecraft:stone");
             entity.setJoint(JigsawBlockEntity.JointType.ALIGNED);
         }
+        //? if <26.4 {
         fillFromWorld(templates(helper.getLevel()).getOrCreate(id(path)), helper, corner, size);
+        //?} else {
+        /*templates(helper.getLevel()).store(id(path), capture(helper, corner, size));
+        *///?}
         fill(helper, corner, far, Blocks.AIR);
     }
 
@@ -2478,12 +2486,11 @@ public class MslGameTests {
     /** msl_test_piece: a 5x1x5 slab of stone, the start piece the liquid tests lay out. */
     private static void testPiece(GameTestHelper helper) {
         fill(helper, new BlockPos(1, 10, 1), new BlockPos(5, 10, 5), Blocks.STONE);
-        StructureTemplate piece = templates(helper).getOrCreate(id("msl_test_piece"));
-        //? if >=1.21.6 {
-        /*piece.fillFromWorld(helper.getLevel(), helper.absolutePos(new BlockPos(1, 10, 1)), new Vec3i(5, 1, 5), false, List.of(Blocks.STRUCTURE_VOID));
-        *///?} else {
-        piece.fillFromWorld(helper.getLevel(), helper.absolutePos(new BlockPos(1, 10, 1)), new Vec3i(5, 1, 5), false, Blocks.STRUCTURE_VOID);
-        //?}
+        //? if <26.4 {
+        fillFromWorld(templates(helper).getOrCreate(id("msl_test_piece")), helper, new BlockPos(1, 10, 1), new Vec3i(5, 1, 5));
+        //?} else {
+        /*templates(helper).store(id("msl_test_piece"), capture(helper, new BlockPos(1, 10, 1), new Vec3i(5, 1, 5)));
+        *///?}
         fill(helper, new BlockPos(1, 10, 1), new BlockPos(5, 10, 5), Blocks.AIR);
     }
 
@@ -2557,12 +2564,21 @@ public class MslGameTests {
 
         @Override
         public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState random) {
+            //? if <26.4 {
             BlockState[] states = new BlockState[128];
             for (int y = 0; y < 128; y++) {
                 states[y] = this.rock.at(x, y, z) ? Blocks.NETHERRACK.defaultBlockState()
                         : this.lava.at(x, y, z) ? Blocks.LAVA.defaultBlockState() : Blocks.AIR.defaultBlockState();
             }
             return new NoiseColumn(0, states);
+            //?} else {
+            /*NoiseColumn column = new NoiseColumn(0, 128);
+            for (int y = 0; y < 128; y++) {
+                if (this.rock.at(x, y, z)) column.setSolid(y);
+                else if (this.lava.at(x, y, z)) column.setFluid(y, Blocks.LAVA.defaultBlockState());
+            }
+            return column;
+            *///?}
         }
     }
 
@@ -2607,12 +2623,14 @@ public class MslGameTests {
             this.wet = wet;
         }
 
+        //? if <26.4 {
         @Override
         public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState random) {
             // Water fills the surface heightmaps, not the ocean floor ones.
             boolean water = this.wet.test(x, z) && !type.isOpaque().test(Blocks.WATER.defaultBlockState());
             return (water ? FLOOR : TOP) + 1;
         }
+        //?}
 
         @Override
         public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState random) {
@@ -2622,11 +2640,20 @@ public class MslGameTests {
             /*int minY = level.getMinY();
             *///?}
             boolean water = this.wet.test(x, z);
+            //? if <26.4 {
             BlockState[] states = new BlockState[TOP - minY + 1];
             for (int y = minY; y <= TOP; y++) {
                 states[y - minY] = water && y > FLOOR ? Blocks.WATER.defaultBlockState() : Blocks.STONE.defaultBlockState();
             }
             return new NoiseColumn(minY, states);
+            //?} else {
+            /*NoiseColumn column = new NoiseColumn(minY, TOP - minY + 1);
+            for (int y = minY; y <= TOP; y++) {
+                if (water && y > FLOOR) column.setFluid(y, Blocks.WATER.defaultBlockState());
+                else column.setSolid(y);
+            }
+            return column;
+            *///?}
         }
     }
 
@@ -2657,9 +2684,14 @@ public class MslGameTests {
         public Holder<Biome> getNoiseBiome(int x, int y, int z, Climate.Sampler sampler) {
             return y >= this.fromQuart ? this.above : this.below;
         }
-        //?} else {
+        //?} else if <26.4 {
         /*@Override
         public BiomeResolver createResolver(Climate.Sampler sampler) {
+            return (x, y, z) -> y >= this.fromQuart ? this.above : this.below;
+        }
+        *///?} else {
+        /*@Override
+        public net.minecraft.world.level.biome.NoiseBiomeResolver createResolver(Climate.Sampler sampler) {
             return (x, y, z) -> y >= this.fromQuart ? this.above : this.below;
         }
         *///?}
@@ -2682,10 +2714,21 @@ public class MslGameTests {
             this.ground = ground;
         }
 
+        //? if <26.4 {
         @Override
         public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState random) {
             return this.ground.applyAsInt(x, z);
         }
+        //?} else {
+        /*@Override
+        public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState random) {
+            int minY = level.getMinY();
+            int ground = this.ground.applyAsInt(x, z);
+            NoiseColumn column = new NoiseColumn(minY, Math.max(ground - minY, 1));
+            for (int y = minY; y < ground; y++) column.setSolid(y);
+            return column;
+        }
+        *///?}
     }
 
     // ------------------------------------------------------------------ spawners
@@ -2725,7 +2768,7 @@ public class MslGameTests {
         NoiseColumn column = level.getChunkSource().getGenerator().getBaseColumn(origin.getX(), origin.getZ(), level, level.getChunkSource().randomState());
         int top = Integer.MIN_VALUE;
         for (int y = origin.getY() + 15; y >= origin.getY() - 64 && top == Integer.MIN_VALUE; y--) {
-            if (GeneralUtils.isRock(column.getBlock(y))) {
+            if (GeneralUtils.isRock(GeneralUtils.blockIn(column, y))) {
                 top = y;
             }
         }
@@ -3086,7 +3129,11 @@ public class MslGameTests {
                 int x = (i % 8 - 4) * 1031 + 7;
                 int z = (i / 8 - 4) * 977;
                 for (Heightmap.Types type : Heightmap.Types.values()) {
+                    //? if <26.4 {
                     int base = generator.getBaseHeight(x, z, type, level, random);
+                    //?} else {
+                    /*int base = generator.getFirstFreeHeight(x, z, type, level, random);
+                    *///?}
                     int cached = GeneralUtils.getCachedFreeHeight(generator, x, z, type, level, random);
                     int again = GeneralUtils.getCachedFreeHeight(generator, x, z, type, level, random);
                     int free = generator.getFirstFreeHeight(x, z, type, level, random);
@@ -3154,8 +3201,10 @@ public class MslGameTests {
         NoiseGeneratorSettings settings = access.lookupOrThrow(Registries.NOISE_SETTINGS).getOrThrow(NoiseGeneratorSettings.OVERWORLD).value();
         //? if <26.3 {
         return RandomState.create(settings, access.lookupOrThrow(Registries.NOISE), seed);
-        //?} else {
+        //?} else if <26.4 {
         /*return RandomState.create(access.lookupOrThrow(Registries.NOISE), seed, settings);
+        *///?} else {
+        /*return RandomState.createForTesting(access.lookupOrThrow(Registries.NOISE), seed, settings);
         *///?}
     }
 
@@ -3259,8 +3308,14 @@ public class MslGameTests {
 
     /** A template made from the arena's blocks, as a structure block saves one, air included. */
     private static StructureTemplate capture(GameTestHelper helper, BlockPos from, Vec3i size) {
+        //? if <26.4 {
         return fillFromWorld(new StructureTemplate(), helper, from, size);
+        //?} else {
+        /*return StructureTemplate.createFromWorld(helper.getLevel(), helper.absolutePos(from), size, "", false, List.of(Blocks.STRUCTURE_VOID));
+        *///?}
     }
+
+    //? if <26.4 {
 
     private static StructureTemplate fillFromWorld(StructureTemplate template, GameTestHelper helper, BlockPos from, Vec3i size) {
         //? if >=1.21.6 {
@@ -3270,6 +3325,7 @@ public class MslGameTests {
         //?}
         return template;
     }
+    //?}
 
     private static void place(GameTestHelper helper, StructureTemplate template, BlockPos at, StructurePlaceSettings settings) {
         BlockPos where = helper.absolutePos(at);

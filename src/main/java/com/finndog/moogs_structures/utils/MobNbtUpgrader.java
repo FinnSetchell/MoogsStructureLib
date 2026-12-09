@@ -62,6 +62,7 @@ public final class MobNbtUpgrader {
         DATA_VERSIONS.put("26.1.2", 4790);
         DATA_VERSIONS.put("26.2", 4903);
         DATA_VERSIONS.put("26.3", 5023);
+        DATA_VERSIONS.put("26.4", 5136);
     }
 
     /** {@code "nbt_version"}: a Minecraft version such as {@code "1.20"} or {@code "1.21"}. */

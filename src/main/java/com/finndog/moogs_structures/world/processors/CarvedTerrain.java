@@ -77,9 +77,17 @@ final class CarvedTerrain {
         }
         RandomState randomState = level.getLevel().getChunkSource().randomState();
         BiomeResolver biomes = generator.getBiomeSource().createUncachedResolver(randomState);
+        //? if <26.4 {
         WorldGenerationContext context = new WorldGenerationContext(generator, chunk.getHeightAccessorForGeneration());
         int maxY = context.getMinGenY() + context.getGenDepth() - 1 - (chunk.isUpgrading() ? 0 : 7);
         Recorded mask = new Recorded(context.getMinGenY() + 1, maxY);
+        //?} else {
+        /^// Same bounds as NoiseBasedChunkGenerator.generateCarvingMask.
+        var context = randomState.verticalAnchors();
+        var height = chunk.getHeightAccessorForGeneration();
+        int maxY = Math.min(context.maxY(), height.getMaxY()) - (chunk.isUpgrading() ? 0 : 7);
+        Recorded mask = new Recorded(Math.max(context.minY(), height.getMinY()) + 1, maxY);
+        ^///?}
         // The carvers left the ground MSL structures keep alone (CarverGuard), so leave it out here too.
         CarverGuard guard = level instanceof WorldGenRegion region ? CarverGuard.of(region, chunk) : null;
         CarverOutput output = guard == null ? mask : guard.guarding(mask);

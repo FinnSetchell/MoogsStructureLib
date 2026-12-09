@@ -62,10 +62,15 @@ public final class HangingEntityCheck {
             wrong.add("summoned 8 paintings and item frames and a chest minecart but found " + originals.size());
         }
 
-        StructureTemplate template = new StructureTemplate();
-        //? if >=1.21.6 {
-        /*template.fillFromWorld(level, source, size, true, List.of(Blocks.STRUCTURE_VOID));
+        //? if >=26.4 {
+        /*StructureTemplate template = StructureTemplate.createFromWorld(level, source, size, "", true, List.of(Blocks.STRUCTURE_VOID));
         *///?} else {
+        StructureTemplate template = new StructureTemplate();
+        //?}
+        //? if >=1.21.6 <26.4 {
+        /*template.fillFromWorld(level, source, size, true, List.of(Blocks.STRUCTURE_VOID));
+        *///?}
+        //? if <1.21.6 {
         template.fillFromWorld(level, source, size, true, Blocks.STRUCTURE_VOID);
         //?}
 

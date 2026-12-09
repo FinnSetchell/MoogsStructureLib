@@ -341,7 +341,7 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
         NoiseColumn columnOfBlocks = chunkGenerator.getBaseColumn(x, z, context.heightAccessor(), context.randomState());
         BlockState topBlock = Blocks.AIR.defaultBlockState();
         for (int i = chunkGenerator.getMinY() + chunkGenerator.getGenDepth(); i > chunkGenerator.getMinY(); i--) {
-            BlockState block = columnOfBlocks.getBlock(i);
+            BlockState block = GeneralUtils.blockIn(columnOfBlocks, i);
             if (!block.isAir()) {
                 topBlock = block;
                 break;
@@ -351,19 +351,19 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
         //? if <1.21.1 {
         /*int landHeight = context.chunkGenerator().getFirstOccupiedHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, context.heightAccessor(), context.randomState());
         NoiseColumn columnOfBlocks = context.chunkGenerator().getBaseColumn(x, z, context.heightAccessor(), context.randomState());
-        BlockState topBlock = columnOfBlocks.getBlock(landHeight);
+        BlockState topBlock = GeneralUtils.blockIn(columnOfBlocks, landHeight);
         *///?}
         //? if >=1.21.4 <1.21.5 {
         /*int landHeight = context.chunkGenerator().getFirstOccupiedHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, context.heightAccessor(), context.randomState());
         NoiseColumn columnOfBlocks = context.chunkGenerator().getBaseColumn(x, z, context.heightAccessor(), context.randomState());
-        BlockState topBlock = columnOfBlocks.getBlock(landHeight);
+        BlockState topBlock = GeneralUtils.blockIn(columnOfBlocks, landHeight);
         *///?}
         //? if >=1.21.5 <26.1.2 {
         /*ChunkGenerator chunkGenerator = context.chunkGenerator();
         NoiseColumn columnOfBlocks = chunkGenerator.getBaseColumn(x, z, context.heightAccessor(), context.randomState());
         BlockState topBlock = Blocks.AIR.defaultBlockState();
         for (int i = chunkGenerator.getMinY() + chunkGenerator.getGenDepth(); i > chunkGenerator.getMinY(); i--) {
-            BlockState block = columnOfBlocks.getBlock(i);
+            BlockState block = GeneralUtils.blockIn(columnOfBlocks, i);
             if (!block.isAir()) {
                 topBlock = block;
                 break;
@@ -373,7 +373,7 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
         //? if >=26.1.2 {
         /*int landHeight = context.chunkGenerator().getFirstOccupiedHeight(x, z, Heightmap.Types.WORLD_SURFACE_WG, context.heightAccessor(), context.randomState());
         NoiseColumn columnOfBlocks = context.chunkGenerator().getBaseColumn(x, z, context.heightAccessor(), context.randomState());
-        BlockState topBlock = columnOfBlocks.getBlock(landHeight);
+        BlockState topBlock = GeneralUtils.blockIn(columnOfBlocks, landHeight);
         *///?}
 
         return !topBlock.getFluidState().isEmpty();
@@ -501,6 +501,26 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
         return true;
     }
 
+    //? if >=26.4 {
+    /*/^*
+     * This structure's id. 26.4 gives structures a HolderGetter.Provider, which can't look a value up, so read it from
+     * the registries behind it: the game passes its RegistryAccess.
+     ^/
+    private ResourceLocation idIn(GenerationContext context) {
+        if (context.registryAccess() instanceof net.minecraft.core.RegistryAccess access) {
+            return access.lookupOrThrow(Registries.STRUCTURE).getKey(this);
+        }
+        if (context.registryAccess() instanceof net.minecraft.core.HolderLookup.Provider lookup) {
+            return lookup.lookupOrThrow(Registries.STRUCTURE).listElements()
+                    .filter(holder -> holder.value() == this)
+                    .findFirst()
+                    .map(holder -> holder.key().identifier())
+                    .orElseThrow();
+        }
+        throw new IllegalStateException("Moog's Structure Lib: no structure registry to name this structure from");
+    }
+    *///?}
+
     @Override
     public Optional<GenerationStub> findGenerationPoint(GenerationContext context) {
         // No biome passes outside mc_versions anyway; a set shared with structures that do generate still picks
@@ -509,7 +529,11 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
             return Optional.empty();
         }
 
+        //? if <26.4 {
         int offsetY = this.startHeight.sample(context.random(), new WorldGenerationContext(context.chunkGenerator(), context.heightAccessor()));
+        //?} else {
+        /*int offsetY = this.startHeight.sample(context.random(), VerticalAnchor.Context.from(context.chunkGenerator(), context.heightAccessor()));
+        *///?}
         BlockPos blockpos = new BlockPos(context.chunkPos().getMinBlockX(), offsetY, context.chunkPos().getMinBlockZ());
 
         if (!extraSpawningChecks(context, blockpos)) {
@@ -554,8 +578,12 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
                 this.size,
                 //? if <1.21.2 {
                 context.registryAccess().registryOrThrow(Registries.STRUCTURE).getKey(this),
-                //?} else {
+                //?}
+                //? if >=1.21.2 <26.4 {
                 /*context.registryAccess().lookupOrThrow(Registries.STRUCTURE).getKey(this),
+                *///?}
+                //? if >=26.4 {
+                /*idIn(context),
                 *///?}
                 blockpos,
                 this.useBoundingBoxHack,

@@ -50,6 +50,14 @@ public class MinusEightPlacement extends PlacementModifier {
 	*///?}
 	}
 
+	//? if >=26.4 {
+	/*@Override
+	public net.minecraft.util.InclusiveRange<Integer> modifyXzDomain(net.minecraft.util.InclusiveRange<Integer> domain) {
+		// The position moves 8 blocks back on both axes.
+		return new net.minecraft.util.InclusiveRange<>(domain.minInclusive() - 8, domain.maxInclusive() - 8);
+	}
+	*///?}
+
 	@Override
 	//? if <26.3 {
 	public PlacementModifierType<?> type() {

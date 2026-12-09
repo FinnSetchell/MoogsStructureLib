@@ -60,6 +60,14 @@ public class SnapToLowerNonAirPlacement extends PlacementModifier {
 		*///?}
 	}
 
+	//? if >=26.4 {
+	/*@Override
+	public net.minecraft.util.InclusiveRange<Integer> modifyXzDomain(net.minecraft.util.InclusiveRange<Integer> domain) {
+		// Only the height changes.
+		return domain;
+	}
+	*///?}
+
 	@Override
 	//? if <26.3 {
 	public PlacementModifierType<?> type() {

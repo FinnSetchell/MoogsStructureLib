@@ -212,7 +212,7 @@ public final class GeneralUtils {
      */
     public static boolean hasRoof(ChunkGenerator chunkGenerator, RandomState randomState, LevelHeightAccessor heightLimitView, int x, int z) {
         NoiseColumn column = chunkGenerator.getBaseColumn(x, z, heightLimitView, randomState);
-        return column.getBlock(getMaxTerrainLimit(chunkGenerator) - 1).canOcclude();
+        return blockIn(column, getMaxTerrainLimit(chunkGenerator) - 1).canOcclude();
     }
 
     //////////////////////////////
@@ -226,12 +226,12 @@ public final class GeneralUtils {
         NoiseColumn blockView = chunkGenerator.getBaseColumn(mutable.getX(), mutable.getZ(), heightLimitView, randomState);
         BlockState currentBlockstate;
         while (mutable.getY() > chunkGenerator.getSeaLevel()) {
-            currentBlockstate = blockView.getBlock(mutable.getY());
+            currentBlockstate = blockIn(blockView, mutable.getY());
             if (!currentBlockstate.canOcclude()) {
                 mutable.move(Direction.DOWN);
                 continue;
             }
-            else if (blockView.getBlock(mutable.getY() + 3).isAir() && (canBeOnLiquid ? !currentBlockstate.isAir() : currentBlockstate.canOcclude())) {
+            else if (blockIn(blockView, mutable.getY() + 3).isAir() && (canBeOnLiquid ? !currentBlockstate.isAir() : currentBlockstate.canOcclude())) {
                 return mutable;
             }
             mutable.move(Direction.DOWN);
@@ -248,21 +248,21 @@ public final class GeneralUtils {
     public static BlockPos getLowestLand(ChunkGenerator chunkGenerator, RandomState randomState, BoundingBox boundingBox, LevelHeightAccessor heightLimitView, boolean canBeOnLiquid, int highestY) {
         BlockPos.MutableBlockPos mutable = new BlockPos.MutableBlockPos().set(boundingBox.getCenter().getX(), chunkGenerator.getSeaLevel() + 1, boundingBox.getCenter().getZ());
         NoiseColumn blockView = chunkGenerator.getBaseColumn(mutable.getX(), mutable.getZ(), heightLimitView, randomState);
-        BlockState currentBlockstate = blockView.getBlock(mutable.getY());
+        BlockState currentBlockstate = blockIn(blockView, mutable.getY());
         // The spot returned is one above the land.
         int highestLandY = Math.min(getMaxTerrainLimit(chunkGenerator) - 40, highestY - 1);
         while (mutable.getY() <= highestLandY) {
 
             if((canBeOnLiquid ? !currentBlockstate.isAir() : currentBlockstate.canOcclude()) &&
-                    blockView.getBlock(mutable.getY() + 1).isAir() &&
-                    blockView.getBlock(mutable.getY() + 5).isAir())
+                    blockIn(blockView, mutable.getY() + 1).isAir() &&
+                    blockIn(blockView, mutable.getY() + 5).isAir())
             {
                 mutable.move(Direction.UP);
                 return mutable;
             }
 
             mutable.move(Direction.UP);
-            currentBlockstate = blockView.getBlock(mutable.getY());
+            currentBlockstate = blockIn(blockView, mutable.getY());
         }
 
         return mutable.set(mutable.getX(), chunkGenerator.getSeaLevel(), mutable.getZ());
@@ -299,7 +299,7 @@ public final class GeneralUtils {
 
         // The ceiling block, from the highest the piece's top may reach down to the lowest its bottom may reach.
         for (int ceiling = highestTop + 1 - sinkIntoRock; ceiling + sinkIntoRock - height >= lowestBottom; ceiling--) {
-            if (!isRock(middle.getBlock(ceiling)) || !middle.getBlock(ceiling - 1).isAir()) {
+            if (!isRock(blockIn(middle, ceiling)) || !blockIn(middle, ceiling - 1).isAir()) {
                 continue;
             }
             int anchor = ceiling;
@@ -317,13 +317,13 @@ public final class GeneralUtils {
             for (int i = 0; i < columns.length && fits; i++) {
                 // The rows set into the rock must really be rock, not a thin shelf with a cave above it.
                 for (int y = ceilings[i]; y <= top && fits; y++) {
-                    fits = isRock(columns[i].getBlock(y));
+                    fits = isRock(blockIn(columns[i], y));
                 }
                 int firstOpenRow = Math.min(top, ceilings[i] - 1);
                 // A column wholly inside the rock means the piece is buried there, not hanging.
                 fits = fits && firstOpenRow >= bottom;
                 for (int y = firstOpenRow; y >= bottom && fits; y--) {
-                    fits = columns[i].getBlock(y).isAir();
+                    fits = blockIn(columns[i], y).isAir();
                 }
                 if (fits && overGround) {
                     fits = endsOnRock(columns[i], bottom - 1, chunkGenerator.getMinY());
@@ -349,7 +349,7 @@ public final class GeneralUtils {
         for (NoiseColumn column : middleAndCorners(chunkGenerator, randomState, heightLimitView, box)) {
             boolean inRock = true;
             for (int y = box.maxY(); y >= box.minY(); y--) {
-                BlockState state = column.getBlock(y);
+                BlockState state = blockIn(column, y);
                 if (inRock && y >= lowestCeilingRow && isRock(state)) {
                     continue;
                 }
@@ -384,10 +384,10 @@ public final class GeneralUtils {
      * bottom of the rock {@code row} is in. Gives up after {@code reach} blocks, or at liquid.
      */
     private static int ceilingAt(NoiseColumn column, int row, int reach) {
-        BlockState state = column.getBlock(row);
+        BlockState state = blockIn(column, row);
         if (state.isAir()) {
             for (int y = row + 1; y <= row + reach; y++) {
-                state = column.getBlock(y);
+                state = blockIn(column, y);
                 if (!state.isAir()) {
                     return isRock(state) ? y : NO_CEILING;
                 }
@@ -398,7 +398,7 @@ public final class GeneralUtils {
             return NO_CEILING;
         }
         for (int y = row - 1; y > row - reach; y--) {
-            state = column.getBlock(y);
+            state = blockIn(column, y);
             if (!isRock(state)) {
                 return state.isAir() ? y + 1 : NO_CEILING;
             }
@@ -409,7 +409,7 @@ public final class GeneralUtils {
     /** Whether the air going down from {@code y} ends on rock rather than liquid or the bottom of the world. */
     private static boolean endsOnRock(NoiseColumn column, int y, int minY) {
         for (; y >= minY; y--) {
-            BlockState state = column.getBlock(y);
+            BlockState state = blockIn(column, y);
             if (!state.isAir()) {
                 return isRock(state);
             }
@@ -418,6 +418,16 @@ public final class GeneralUtils {
     }
 
     /** Rock in the terrain before carving, which holds only the dimension's stone, its fluids and air. */
+    /** A column's block at y. From 26.4 a column leaves solid ground as null, so this reads it as stone. */
+    public static BlockState blockIn(NoiseColumn column, int y) {
+        //? if <26.4 {
+        return column.getBlock(y);
+        //?} else {
+        /*BlockState state = column.getBlock(y);
+        return state == null ? net.minecraft.world.level.block.Blocks.STONE.defaultBlockState() : state;
+        *///?}
+    }
+
     public static boolean isRock(BlockState state) {
         return !state.isAir() && state.getFluidState().isEmpty();
     }

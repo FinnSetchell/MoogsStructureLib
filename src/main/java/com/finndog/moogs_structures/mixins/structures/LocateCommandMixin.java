@@ -73,7 +73,13 @@ public class LocateCommandMixin {
     private static void moogs_structures_interceptReplacedLocate(CommandSourceStack source,
                                                                 ResourceOrTagKeyArgument.Result<Structure> result,
                                                                 CallbackInfoReturnable<Integer> cir) {
+        //? if <26.4 {
         result.unwrap().ifLeft(key -> {
+        //?} else {
+        /*// 26.4 hands over the holder instead of the key.
+        result.unwrap().ifLeft(holder -> {
+            ResourceKey<Structure> key = holder.key();
+        *///?}
             //? if <1.21.11 {
             ResourceLocation id = key.location();
             //?} else {
@@ -94,8 +100,12 @@ public class LocateCommandMixin {
             }
             //? if <1.21.2 {
             Structure structure = source.registryAccess().registryOrThrow(Registries.STRUCTURE).get(key);
-            //?} else {
+            //?}
+            //? if >=1.21.2 <26.4 {
             /*Structure structure = source.registryAccess().lookupOrThrow(Registries.STRUCTURE).getValue(key);
+            *///?}
+            //? if >=26.4 {
+            /*Structure structure = source.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE).getValue(key);
             *///?}
             if (structure instanceof GenericJigsawStructure gated && !gated.generatesOnThisVersion()) {
                 source.sendSuccess(() -> Component.literal(
@@ -137,8 +147,12 @@ public class LocateCommandMixin {
     private static String moogs_structures_offForReplacement(CommandSourceStack source, ResourceKey<Structure> key) {
         //? if <1.21.2 {
         Registry<StructureSet> sets = source.registryAccess().registryOrThrow(Registries.STRUCTURE_SET);
-        //?} else {
+        //?}
+        //? if >=1.21.2 <26.4 {
         /*Registry<StructureSet> sets = source.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET);
+        *///?}
+        //? if >=26.4 {
+        /*Registry<StructureSet> sets = source.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE_SET);
         *///?}
         AdvancedRandomSpread first = null;
         for (StructureSet set : sets) {

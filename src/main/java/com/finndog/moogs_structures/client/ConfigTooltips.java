@@ -28,7 +28,11 @@ public final class ConfigTooltips {
 
     private static Component toComponent(FormattedText line) {
         MutableComponent out = Component.empty();
+        //? if <26.4 {
         line.visit((style, part) -> {
+        //?} else {
+        /*line.visitUnbounded((style, part) -> {
+        *///?}
             out.append(Component.literal(part).withStyle(style));
             return Optional.empty();
         }, Style.EMPTY);

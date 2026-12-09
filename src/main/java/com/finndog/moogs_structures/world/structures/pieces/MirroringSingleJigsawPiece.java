@@ -60,7 +60,7 @@ public class MirroringSingleJigsawPiece extends SinglePoolElement implements Poo
     /*public static final Codec<MirroringSingleJigsawPiece> CODEC = RecordCodecBuilder.create((jigsawPieceInstance) ->
     *///?}
             jigsawPieceInstance.group(
-                            //? if >=1.21.1 {
+                            //? if >=1.21.1 <26.4 {
                             templateCodec(),
                             processorsCodec(),
                             projectionCodec(),
@@ -68,7 +68,18 @@ public class MirroringSingleJigsawPiece extends SinglePoolElement implements Poo
                             overrideLiquidSettingsCodec(),
                             adaptationOverrideCodec())
                     .apply(jigsawPieceInstance, MirroringSingleJigsawPiece::new));
-                            //?} else {
+                            //?}
+                            //? if >=26.4 {
+                            /*templateCodec(),
+                            processorsCodec(),
+                            projectionCodec(),
+                            mirrorCodec(),
+                            overrideLiquidSettingsCodec(),
+                            cornerConstraintCodec(),
+                            adaptationOverrideCodec())
+                    .apply(jigsawPieceInstance, MirroringSingleJigsawPiece::new));
+                            *///?}
+                            //? if <1.21.1 {
                     /*templateCodec(),
                     processorsCodec(),
                     projectionCodec(),
@@ -95,19 +106,29 @@ public class MirroringSingleJigsawPiece extends SinglePoolElement implements Poo
     protected final Mirror mirror;
     protected final Optional<EnhancedTerrainAdaptation> adaptationOverride;
 
-    //? if >=1.21.1 {
+    //? if >=1.21.1 <26.4 {
     public MirroringSingleJigsawPiece(SinglePoolElement singleJigsawPiece, Mirror mirror, Optional<LiquidSettings> liquidSettings) {
         this(((SinglePoolElementAccessor)singleJigsawPiece).moogs_structures_getTemplate(), ((SinglePoolElementAccessor)singleJigsawPiece).moogs_structures_getProcessors(), singleJigsawPiece.getProjection(), mirror, liquidSettings, Optional.empty());
-    //?} else {
+    //?}
+    //? if >=26.4 {
+    /*public MirroringSingleJigsawPiece(SinglePoolElement singleJigsawPiece, Mirror mirror, Optional<LiquidSettings> liquidSettings) {
+        this(((SinglePoolElementAccessor)singleJigsawPiece).moogs_structures_getTemplate(), ((SinglePoolElementAccessor)singleJigsawPiece).moogs_structures_getProcessors(), singleJigsawPiece.getProjection(), mirror, liquidSettings, singleJigsawPiece.getCornerConstraint(), Optional.empty());
+    *///?}
+    //? if <1.21.1 {
     /*public MirroringSingleJigsawPiece(SinglePoolElement singleJigsawPiece, Mirror mirror) {
         this(((SinglePoolElementAccessor)singleJigsawPiece).moogs_structures_getTemplate(), ((SinglePoolElementAccessor)singleJigsawPiece).moogs_structures_getProcessors(), singleJigsawPiece.getProjection(), mirror, Optional.empty());
     *///?}
     }
 
-    //? if >=1.21.1 {
+    //? if >=1.21.1 <26.4 {
     protected MirroringSingleJigsawPiece(Either<ResourceLocation, StructureTemplate> locationTemplateEither, Holder<StructureProcessorList> processorListSupplier, StructureTemplatePool.Projection placementBehaviour, Mirror mirror, Optional<LiquidSettings> liquidSettings, Optional<EnhancedTerrainAdaptation> adaptationOverride) {
         super(locationTemplateEither, processorListSupplier, placementBehaviour, liquidSettings);
-    //?} else {
+    //?}
+    //? if >=26.4 {
+    /*protected MirroringSingleJigsawPiece(Either<ResourceLocation, StructureTemplate> locationTemplateEither, Holder<StructureProcessorList> processorListSupplier, StructureTemplatePool.Projection placementBehaviour, Mirror mirror, Optional<LiquidSettings> liquidSettings, java.util.Optional<net.minecraft.world.level.levelgen.structure.templatesystem.CornerConstraint> cornerConstraint, Optional<EnhancedTerrainAdaptation> adaptationOverride) {
+        super(locationTemplateEither, processorListSupplier, placementBehaviour, liquidSettings, cornerConstraint);
+    *///?}
+    //? if <1.21.1 {
     /*protected MirroringSingleJigsawPiece(Either<ResourceLocation, StructureTemplate> locationTemplateEither, Holder<StructureProcessorList> processorListSupplier, StructureTemplatePool.Projection placementBehaviour, Mirror mirror, Optional<EnhancedTerrainAdaptation> adaptationOverride) {
         super(locationTemplateEither, processorListSupplier, placementBehaviour);
     *///?}

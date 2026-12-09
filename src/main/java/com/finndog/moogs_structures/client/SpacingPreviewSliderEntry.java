@@ -75,15 +75,23 @@ public class SpacingPreviewSliderEntry extends IntegerSliderEntry {
         this.previewButton.setY(y);
         //? if <26.1.2 {
         this.previewButton.render(graphics, mouseX, mouseY, delta);
-        //?} else {
+        //?}
+        //? if >=26.1.2 <26.4 {
         /*this.previewButton.extractRenderState(extractor, mouseX, mouseY, delta);
+        *///?}
+        //? if >=26.4 {
+        /*this.previewButton.extractRenderState(extractor);
         *///?}
         this.disableButton.setX(stripX + ConfigButtons.PREVIEW_WIDTH + GAP);
         this.disableButton.setY(y);
         //? if <26.1.2 {
         this.disableButton.render(graphics, mouseX, mouseY, delta);
-        //?} else {
+        //?}
+        //? if >=26.1.2 <26.4 {
         /*this.disableButton.extractRenderState(extractor, mouseX, mouseY, delta);
+        *///?}
+        //? if >=26.4 {
+        /*this.disableButton.extractRenderState(extractor);
         *///?}
     }
 

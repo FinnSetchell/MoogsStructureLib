@@ -405,3 +405,31 @@ deps.neoforge = "26.3.0.1-beta"
 deps.neoforge_min = "26.3.0.0-beta"
 deps.neoforge_range = "[4,)"
 deps.cloth_config = "26.3.158"
+
+# ------------------------------------------------------------------ 26.4 (Java 25, Loom 1.19)
+["26.4"]
+mod.java = "25"
+# Loom 1.17 cannot read 26.4's version names.
+loomx.loom_version = "1.19-SNAPSHOT"
+mod.access = "modern"
+# 26.4's Mixin gives @Redirect several targets, which MixinExtras before 0.5.5 can't read.
+deps.mixinextras = "0.5.5"
+
+[fabric."26.4"]
+mod.mc_build = "26.4"
+mod.mc_compat = ">=26.4 <26.5"
+mod.fabric_loader_dep = ">=0.19.5"
+mod.fabric_aw_entry = "false"
+deps.fabric_loader = "0.20.1"
+deps.fabric_api = "0.169.3+26.4"
+deps.cloth_config = "26.3.158"
+deps.modmenu = "21.0.0-beta.1"
+
+[neoforge."26.4"]
+mod.mc_build = "26.4"
+mod.mc_compat = "[26.4,26.4]"
+mod.neo_icon_key = "iconFile"
+deps.neoforge = "26.4.0.0-beta"
+deps.neoforge_min = "26.4.0.0-beta"
+deps.neoforge_range = "[4,)"
+deps.cloth_config = "26.3.158"

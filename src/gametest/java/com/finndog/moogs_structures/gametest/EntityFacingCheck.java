@@ -50,10 +50,15 @@ public final class EntityFacingCheck {
             wrong.add("summoned 3 armour stands and a pig but found " + originals.size() + " entities");
         }
 
-        StructureTemplate template = new StructureTemplate();
-        //? if >=1.21.6 {
-        /*template.fillFromWorld(level, source, size, true, List.of(Blocks.STRUCTURE_VOID));
+        //? if >=26.4 {
+        /*StructureTemplate template = StructureTemplate.createFromWorld(level, source, size, "", true, List.of(Blocks.STRUCTURE_VOID));
         *///?} else {
+        StructureTemplate template = new StructureTemplate();
+        //?}
+        //? if >=1.21.6 <26.4 {
+        /*template.fillFromWorld(level, source, size, true, List.of(Blocks.STRUCTURE_VOID));
+        *///?}
+        //? if <1.21.6 {
         template.fillFromWorld(level, source, size, true, Blocks.STRUCTURE_VOID);
         //?}
 

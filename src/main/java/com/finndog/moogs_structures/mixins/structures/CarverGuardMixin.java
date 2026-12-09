@@ -61,7 +61,7 @@ public class CarverGuardMixin {
         }
     }
     *///?}
-    //? if >=26.3 {
+    //? if >=26.3 <26.4 {
     /*@WrapMethod(method = "generateCarvers")
     private void moogs_structures_guardCarving(ChunkAccess chunk, Blender blender, NoiseChunk noiseChunk, RandomState randomState,
                                                    BiomeManager biomeManager, WorldGenRegion region, MaterialRule materialRule,
@@ -82,6 +82,31 @@ public class CarverGuardMixin {
                                                             ChunkPos pos, ChunkPos source, CarverOutput output, Operation<Boolean> original) {
         CarverGuard guard = CarverGuard.carving();
         return original.call(carver, context, random, pos, source, guard == null ? output : guard.guarding(output));
+    }
+    *///?}
+    //? if >=26.4 {
+    /*// 26.4 renamed generateCarvers to generateCarvingMask and hands the carvers vertical anchors instead.
+    @WrapMethod(method = "generateCarvingMask")
+    private net.minecraft.world.level.chunk.CarvingMask moogs_structures_guardCarving(
+            ChunkAccess chunk, Blender blender, RandomState randomState, WorldGenRegion region,
+            net.minecraft.world.level.biome.NoiseBiomeResolver biomes, net.minecraft.world.level.LevelHeightAccessor heightAccessor,
+            net.minecraft.world.level.levelgen.VerticalAnchor.Context anchors, Operation<net.minecraft.world.level.chunk.CarvingMask> original) {
+        CarverGuard.startCarving(CarverGuard.of(region, chunk));
+        try {
+            return original.call(chunk, blender, randomState, region, biomes, heightAccessor, anchors);
+        } finally {
+            CarverGuard.stopCarving();
+        }
+    }
+
+    @WrapOperation(
+            method = "generateCarvingMask",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/levelgen/carver/WorldCarver;carve(Lnet/minecraft/world/level/levelgen/VerticalAnchor$Context;Lnet/minecraft/util/RandomSource;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/ChunkPos;Lnet/minecraft/world/level/chunk/CarverOutput;)Z")
+    )
+    private boolean moogs_structures_carveAroundKeptBlocks(WorldCarver carver, net.minecraft.world.level.levelgen.VerticalAnchor.Context anchors, RandomSource random,
+                                                            ChunkPos pos, ChunkPos source, CarverOutput output, Operation<Boolean> original) {
+        CarverGuard guard = CarverGuard.carving();
+        return original.call(carver, anchors, random, pos, source, guard == null ? output : guard.guarding(output));
     }
     *///?}
 }

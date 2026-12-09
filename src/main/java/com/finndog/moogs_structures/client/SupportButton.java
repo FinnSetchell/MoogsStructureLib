@@ -16,8 +16,11 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 //? if >=1.21.10 {
 /*import net.minecraft.client.input.MouseButtonEvent;
 *///?}
-//? if >=1.21.6 {
+//? if >=1.21.6 <26.4 {
 /*import net.minecraft.client.renderer.RenderPipelines;
+*///?}
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
 *///?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -103,11 +106,17 @@ public class SupportButton extends AbstractWidget {
     /*protected void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, icon, getX(), getY(), width, height);
     *///?}
-    //? if >=26.1.2 {
+    //? if >=26.1.2 <26.4 {
     /*protected void extractWidgetRenderState(GuiGraphicsExtractor extractor, int mouseX, int mouseY, float delta) {
         extractor.blitSprite(RenderPipelines.GUI_TEXTURED, icon, getX(), getY(), width, height);
     *///?}
-        if (isHoveredOrFocused()) {
+    //? if >=26.4 {
+    /*protected void extractWidgetRenderState(GuiGraphicsExtractor extractor) {
+        int mouseX = extractor.mouseX();
+        int mouseY = extractor.mouseY();
+        extractor.blitSprite(GuiPipeline.TEXTURED, icon, getX(), getY(), width, height);
+    *///?}
+        if (isHovered() || isFocused()) {
             //? if <1.21.2 {
             graphics.fill(getX(), getY(), getX() + width, getY() + height, 0x33FFFFFF);
             //?}

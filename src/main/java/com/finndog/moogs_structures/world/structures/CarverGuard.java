@@ -1,6 +1,7 @@
 package com.finndog.moogs_structures.world.structures;
 
 import it.unimi.dsi.fastutil.ints.IntArrayList;
+import com.finndog.moogs_structures.utils.MixinUtils;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
@@ -96,7 +97,7 @@ public final class CarverGuard {
                     continue;
                 }
                 StructureStart start = structureManager.getStartForStructure(entry.getKey(), region.getChunk(x, z, ChunkStatus.STRUCTURE_STARTS));
-                if (start != null && start.isValid()) {
+                if (MixinUtils.isValidStart(start)) {
                     starts.add(start);
                 }
             }

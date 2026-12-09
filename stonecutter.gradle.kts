@@ -23,5 +23,17 @@ stonecutter parameters {
         string(current.parsed >= "1.21.11") {
             replace("ResourceLocation", "Identifier")
         }
+        // 26.4 moved or renamed these without changing how they're used. Code that uses them differently has its
+        // own `//? if >=26.4` branch, written so none of these strings appear in it.
+        string(current.parsed >= "26.4") {
+            replace("import net.minecraft.world.level.NoiseColumn;", "import net.minecraft.world.level.levelgen.NoiseColumn;")
+            replace("ResourceOrTagKeyArgument", "ResourceOrTagArgument")
+            replace("import net.minecraft.world.level.levelgen.WorldGenerationContext;", "import net.minecraft.world.level.levelgen.VerticalAnchor;")
+            replace("WorldGenerationContext", "VerticalAnchor.Context")
+            replace("context.biomeResolver()", "context.noiseBiomeResolver()")
+            replace("import net.minecraft.world.level.biome.BiomeResolver;", "import net.minecraft.world.level.biome.NoiseBiomeResolver;")
+            replace("BiomeResolver biomes =", "NoiseBiomeResolver biomes =")
+            replace("templateManager::getOrCreate", "templateManager::getOrEmpty")
+        }
     }
 }

@@ -18,10 +18,13 @@ public final class DebugCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
                 Commands.literal(MoogsStructuresCommon.MODID)
+                        // Fabric API on 26.4 refuses permission checks that aren't vanilla's own.
                         //? if <1.21.11 {
                         .requires(source -> source.hasPermission(2))
-                        //?} else {
+                        //?} else if <26.4 {
                         /*.requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
+                        *///?} else {
+                        /*.requires(Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER)))
                         *///?}
                         .then(
                                 Commands.literal("debug")

@@ -232,7 +232,7 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
         ChunkGenerator chunkGenerator = context.chunkGenerator();
         if (this.searchDirection == LAND_SEARCH_DIRECTION.FIXED_HEIGHT) {
             NoiseColumn column = chunkGenerator.getBaseColumn(blockPos.getX(), blockPos.getZ(), context.heightAccessor(), context.randomState());
-            return !column.getBlock(blockPos.getY() + this.ledgeOffsetY.orElse(0)).getFluidState().isEmpty();
+            return !GeneralUtils.blockIn(column, blockPos.getY() + this.ledgeOffsetY.orElse(0)).getFluidState().isEmpty();
         }
         return noLand(context, this.findLand(context, new BoundingBox(blockPos), Integer.MAX_VALUE));
     }
@@ -286,7 +286,7 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
     public static double footprintInLiquidAtBase(GenerationContext context, BoundingBox box) {
         return footprintShare(box, (x, z) -> {
             NoiseColumn column = context.chunkGenerator().getBaseColumn(x, z, context.heightAccessor(), context.randomState());
-            return !column.getBlock(box.minY()).getFluidState().isEmpty() || !column.getBlock(box.minY() - 1).getFluidState().isEmpty();
+            return !GeneralUtils.blockIn(column, box.minY()).getFluidState().isEmpty() || !GeneralUtils.blockIn(column, box.minY() - 1).getFluidState().isEmpty();
         });
     }
 

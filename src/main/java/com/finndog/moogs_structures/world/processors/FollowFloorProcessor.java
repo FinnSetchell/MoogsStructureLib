@@ -380,7 +380,7 @@ public class FollowFloorProcessor extends StructureEntityProcessor {
             }
             CarvedTerrain.Mask carved = mask;
             NoiseColumn terrain = generator.getBaseColumn(x, z, level, randomState);
-            IntPredicate rock = y -> GeneralUtils.isRock(terrain.getBlock(y));
+            IntPredicate rock = y -> GeneralUtils.isRock(GeneralUtils.blockIn(terrain, y));
             if (this.findShift(level, baseY, y -> rock.test(y) && !carved.isCarved(x, y, z)) == NO_FLOOR) {
                 hollow++;
             }

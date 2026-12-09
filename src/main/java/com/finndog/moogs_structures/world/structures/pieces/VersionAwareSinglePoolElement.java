@@ -58,13 +58,20 @@ public class VersionAwareSinglePoolElement extends SinglePoolElement implements 
                     //? if >=1.21.1 {
                     overrideLiquidSettingsCodec(),
                     //?}
+                    //? if >=26.4 {
+                    /*cornerConstraintCodec(),
+                    *///?}
                     EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation")
                             .forGetter(VersionAwareSinglePoolElement::moogs_structures_getAdaptationOverride),
                     StrictOptionalField.of(AdaptationArea.CODEC, "adaptation_area")
                             .forGetter(VersionAwareSinglePoolElement::moogs_structures_getAdaptationArea)
-            //? if >=1.21.1 {
+            //? if >=1.21.1 <26.4 {
             ).apply(instance, (singleLocation, versionEntries, processors, projection, overrideLiquidSettings, adaptationOverride, adaptationArea) ->
-            //?} else {
+            //?}
+            //? if >=26.4 {
+            /*).apply(instance, (singleLocation, versionEntries, processors, projection, overrideLiquidSettings, cornerConstraint, adaptationOverride, adaptationArea) ->
+            *///?}
+            //? if <1.21.1 {
             /*).apply(instance, (singleLocation, versionEntries, processors, projection, adaptationOverride, adaptationArea) ->
             *///?}
                     new VersionAwareSinglePoolElement(
@@ -75,6 +82,9 @@ public class VersionAwareSinglePoolElement extends SinglePoolElement implements 
                             //? if >=1.21.1 {
                             overrideLiquidSettings.orElse(null),
                             //?}
+                            //? if >=26.4 {
+                            /*cornerConstraint,
+                            *///?}
                             adaptationOverride,
                             adaptationArea
                     ))).flatXmap(VersionAwareSinglePoolElement::checkArea, VersionAwareSinglePoolElement::checkArea);
@@ -100,14 +110,23 @@ public class VersionAwareSinglePoolElement extends SinglePoolElement implements 
                                           //? if >=1.21.1 {
                                           @Nullable LiquidSettings overrideLiquidSettings,
                                           //?}
+                                          //? if >=26.4 {
+                                          /*Optional<net.minecraft.world.level.levelgen.structure.templatesystem.CornerConstraint> cornerConstraint,
+                                          *///?}
                                           Optional<EnhancedTerrainAdaptation> adaptationOverride,
                                           Optional<AdaptationArea> adaptationArea) {
         super(Either.left(resolveTargetLocation(singleLocation, versionEntries)),
                 processors,
-                //? if >=1.21.1 {
+                //? if >=1.21.1 <26.4 {
                 projection,
                 Optional.ofNullable(overrideLiquidSettings));
-                //?} else {
+                //?}
+                //? if >=26.4 {
+                /*projection,
+                Optional.ofNullable(overrideLiquidSettings),
+                cornerConstraint);
+                *///?}
+                //? if <1.21.1 {
                 /*projection);
                 *///?}
         this.singleLocation = singleLocation;

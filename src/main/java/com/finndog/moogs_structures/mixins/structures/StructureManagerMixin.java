@@ -5,6 +5,7 @@ import com.finndog.moogs_structures.config.ReplaceVanillaManager;
 import com.finndog.moogs_structures.replacement.AliasedStructurePredicate;
 //?}
 import com.finndog.moogs_structures.replacement.ReplacementAliases;
+import com.finndog.moogs_structures.utils.MixinUtils;
 import net.minecraft.core.BlockPos;
 //? if >=1.20.6 {
 import net.minecraft.core.Holder;
@@ -44,7 +45,7 @@ public class StructureManagerMixin {
         for (Structure replacement : moogs_structures_aliasesFor(self, structure, cir.getReturnValue())) {
             // Safe to re-enter: the replacement's own id has no alias, so the second call runs vanilla.
             StructureStart start = self.getStructureAt(blockPos, replacement);
-            if (start.isValid()) {
+            if (MixinUtils.isValidStart(start)) {
                 cir.setReturnValue(start);
                 return;
             }
@@ -72,7 +73,7 @@ public class StructureManagerMixin {
             //?} else {
             /*StructureStart start = self.getStructureWithPieceAt(x, y, z, replacement);
             *///?}
-            if (start.isValid()) {
+            if (MixinUtils.isValidStart(start)) {
                 cir.setReturnValue(start);
                 return;
             }
@@ -108,7 +109,7 @@ public class StructureManagerMixin {
     /** The structures standing in for the one asked about, in a fixed order, when it was not found itself. */
     private static List<Structure> moogs_structures_aliasesFor(StructureManager manager, Structure asked, StructureStart found) {
         if (!ReplacementAliases.hasAny()) return List.of();
-        if (found != null && found.isValid()) return List.of();
+        if (MixinUtils.isValidStart(found)) return List.of();
 
         //? if <1.21.2 {
         Registry<Structure> registry = manager.registryAccess().registryOrThrow(Registries.STRUCTURE);

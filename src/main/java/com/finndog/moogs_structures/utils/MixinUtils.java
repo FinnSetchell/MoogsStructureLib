@@ -33,6 +33,18 @@ import java.util.function.Predicate;
  * structures that carry a given structure tag.
  */
 public final class MixinUtils {
+
+    /**
+     * Whether the start holds a structure. Before 26.4 an empty result is {@code StructureStart.INVALID_START};
+     * 26.4 dropped it and returns null instead.
+     */
+    public static boolean isValidStart(StructureStart start) {
+        //? if <26.4 {
+        return start != null && start.isValid();
+        //?} else {
+        /*return start != null;
+        *///?}
+    }
     private MixinUtils() {}
 
     /**
@@ -155,7 +167,7 @@ public final class MixinUtils {
             //?} else {
             /*StructureStart structureStart = structureManager.getStartForStructure(structure, structureStartChunkAccess);
             *///?}
-            if (structureStart != null && structureStart.isValid() && filter.test(structureStart)) {
+            if (isValidStart(structureStart) && filter.test(structureStart)) {
                 return true;
             }
         }

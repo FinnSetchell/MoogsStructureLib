@@ -17,6 +17,13 @@ import net.minecraft.world.level.ChunkPos;
 //? if >=26.3 {
 /*import net.minecraft.world.level.biome.Climate;
 *///?}
+//? if >=26.4 {
+/*import net.minecraft.core.Holder;
+import net.minecraft.core.HolderGetter;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+*///?}
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
@@ -25,8 +32,38 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+//? if <26.4 {
 @Mixin(ChunkGenerator.class)
+//?} else {
+/*// 26.4 moved tryGenerateStructure from ChunkGenerator to StructureSet, where a null start means "not here".
+@Mixin(StructureSet.class)
+*///?}
 public class DisableVanillaStructureMixin {
+    //? if >=26.4 {
+    /*@Inject(method = "tryGenerateStructure", at = @At("HEAD"), cancellable = true)
+    private static void moogs_structures_disableReplacedVanilla(
+            Holder<Structure> structure,
+            ChunkGenerator generator,
+            HolderGetter.Provider registries,
+            RandomState randomState,
+            StructureTemplateManager structureTemplateManager,
+            long seed,
+            ChunkPos chunkPos,
+            LevelHeightAccessor heightAccessor,
+            ResourceKey<Level> dimension,
+            Climate.Sampler climateSampler,
+            CallbackInfoReturnable<StructureStart> cir
+    ) {
+        if (!ReplaceVanillaManager.hasAnyBindings() && !MslConfig.get().hasAnyDisabled()) return;
+        structure.unwrapKey().ifPresent(key -> {
+            if (ReplaceVanillaManager.shouldCancelVanilla(key.identifier()) || MslConfig.get().isStructureDisabled(key.identifier())) {
+                cir.setReturnValue(null);
+            }
+        });
+    }
+    *///?}
+
+    //? if <26.4 {
     @Inject(method = "tryGenerateStructure", at = @At("HEAD"), cancellable = true)
     private void moogs_structures_disableReplacedVanilla(
             StructureSet.StructureSelectionEntry entry,
@@ -63,4 +100,5 @@ public class DisableVanillaStructureMixin {
             }
         });
     }
+    //?}
 }

@@ -41,16 +41,24 @@ public class LegacyOceanBottomSinglePoolElement extends SinglePoolElement implem
                             //? if >=1.21.1 {
                             overrideLiquidSettingsCodec(),
                             //?}
+                            //? if >=26.4 {
+                            /*cornerConstraintCodec(),
+                            *///?}
                             EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation")
                                     .forGetter(LegacyOceanBottomSinglePoolElement::moogs_structures_getAdaptationOverride))
                     .apply(legacyOceanBottomSinglePoolElementInstance, LegacyOceanBottomSinglePoolElement::new));
 
     protected final Optional<EnhancedTerrainAdaptation> adaptationOverride;
 
-    //? if >=1.21.1 {
+    //? if >=1.21.1 <26.4 {
     protected LegacyOceanBottomSinglePoolElement(Either<ResourceLocation, StructureTemplate> resourceLocationStructureTemplateEither, Holder<StructureProcessorList> structureProcessorListHolder, StructureTemplatePool.Projection projection, Optional<LiquidSettings> liquidSettings, Optional<EnhancedTerrainAdaptation> adaptationOverride) {
         super(resourceLocationStructureTemplateEither, structureProcessorListHolder, projection, liquidSettings);
-    //?} else {
+    //?}
+    //? if >=26.4 {
+    /*protected LegacyOceanBottomSinglePoolElement(Either<ResourceLocation, StructureTemplate> resourceLocationStructureTemplateEither, Holder<StructureProcessorList> structureProcessorListHolder, StructureTemplatePool.Projection projection, Optional<LiquidSettings> liquidSettings, java.util.Optional<net.minecraft.world.level.levelgen.structure.templatesystem.CornerConstraint> cornerConstraint, Optional<EnhancedTerrainAdaptation> adaptationOverride) {
+        super(resourceLocationStructureTemplateEither, structureProcessorListHolder, projection, liquidSettings, cornerConstraint);
+    *///?}
+    //? if <1.21.1 {
     /*protected LegacyOceanBottomSinglePoolElement(Either<ResourceLocation, StructureTemplate> p_210348_, Holder<StructureProcessorList> p_210349_, StructureTemplatePool.Projection p_210350_, Optional<EnhancedTerrainAdaptation> adaptationOverride) {
         super(p_210348_, p_210349_, p_210350_);
     *///?}
