@@ -60,14 +60,18 @@ public class SpacingPreviewSliderEntry extends IntegerSliderEntry {
     @Override
     //? if <26.1.2 {
     public void render(GuiGraphics graphics, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float delta) {
-    //?} else {
+    //?} else if <26.4 {
     /*public void extractRenderState(GuiGraphicsExtractor extractor, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float delta) {
+    *///?} else {
+    /*public void extractRenderState(GuiGraphicsExtractor extractor, int index, int y, int x, int entryWidth, int entryHeight, boolean hovered) {
     *///?}
         int reserved = ConfigButtons.PREVIEW_WIDTH + ConfigButtons.DISABLE_WIDTH + GAP * 2;
         //? if <26.1.2 {
         super.render(graphics, index, y, x, Math.max(0, entryWidth - reserved), entryHeight, mouseX, mouseY, hovered, delta);
-        //?} else {
+        //?} else if <26.4 {
         /*super.extractRenderState(extractor, index, y, x, Math.max(0, entryWidth - reserved), entryHeight, mouseX, mouseY, hovered, delta);
+        *///?} else {
+        /*super.extractRenderState(extractor, index, y, x, Math.max(0, entryWidth - reserved), entryHeight, hovered);
         *///?}
 
         int stripX = x + entryWidth - reserved + GAP;

@@ -56,9 +56,12 @@ public class StructureActionsEntry extends TooltipListEntry<Object> {
     //? if <26.1.2 {
     public void render(GuiGraphics graphics, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float delta) {
         super.render(graphics, index, y, x, entryWidth, entryHeight, mouseX, mouseY, hovered, delta);
-    //?} else {
+    //?} else if <26.4 {
     /*public void extractRenderState(GuiGraphicsExtractor extractor, int index, int y, int x, int entryWidth, int entryHeight, int mouseX, int mouseY, boolean hovered, float delta) {
         super.extractRenderState(extractor, index, y, x, entryWidth, entryHeight, mouseX, mouseY, hovered, delta);
+    *///?} else {
+    /*public void extractRenderState(GuiGraphicsExtractor extractor, int index, int y, int x, int entryWidth, int entryHeight, boolean hovered) {
+        super.extractRenderState(extractor, index, y, x, entryWidth, entryHeight, hovered);
     *///?}
         Minecraft mc = Minecraft.getInstance();
         //? if <26.1.2 {
@@ -95,15 +98,6 @@ public class StructureActionsEntry extends TooltipListEntry<Object> {
         /*disableButton.extractRenderState(extractor);
         *///?}
     }
-
-    //? if >=26.4 {
-    /*// 26.4 added the trigger argument; Cloth Config's 26.3 entries only have the old form. Same answer as theirs.
-    @Override
-    public net.minecraft.client.gui.narration.NarratableEntry.NarrationPriority narrationPriority(net.minecraft.client.gui.narration.NarrationTrigger trigger) {
-        return isFocused() ? net.minecraft.client.gui.narration.NarratableEntry.NarrationPriority.FOCUSED
-                : net.minecraft.client.gui.narration.NarratableEntry.NarrationPriority.NONE;
-    }
-    *///?}
 
     @Override
     public Object getValue() {
