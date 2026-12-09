@@ -2,6 +2,13 @@
 
 ---
 
+## [4.1.1] - 2026-12-09
+
+### Added
+- Now works on Minecraft 26.4, with Fabric and NeoForge
+
+---
+
 ## [4.1.0] - 2026-12-04
 
 ### Added
