@@ -27,6 +27,8 @@ targets:
   - branch: main
     tagLabel: fabric
     loaders: [fabric]
+    # Builds whose jar matches the last release, apart from the version, are held back.
+    skipUnchanged: true
     buildCommand: ":{mc}-fabric:build"
     jarDir: "versions/{mc}-fabric/build/libs"
     # Fabric 1.21.5 and 1.21.6-1.21.8 are separate jars, because 1.21.6 changed how entities load
@@ -48,6 +50,7 @@ targets:
   - branch: main
     tagLabel: forge
     loaders: [forge]
+    skipUnchanged: true
     buildCommand: ":{mc}-forge:build"
     jarDir: "versions/{mc}-forge/build/libs"
     # No Forge for 1.20.5-1.20.6. Forge 1.21.5 and 1.21.6-1.21.8 are separate jars, because Forge
@@ -68,6 +71,7 @@ targets:
   - branch: main
     tagLabel: neoforge
     loaders: [neoforge]
+    skipUnchanged: true
     buildCommand: ":{mc}-neoforge:build"
     jarDir: "versions/{mc}-neoforge/build/libs"
     # NeoForge 1.21.5 and 1.21.6-1.21.8 are separate jars, because 1.21.6 changed how screens draw.
