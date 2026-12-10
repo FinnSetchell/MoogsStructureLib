@@ -64,15 +64,17 @@ public class VersionAwareSinglePoolElement extends SinglePoolElement implements 
                     EnhancedTerrainAdaptation.CODEC.optionalFieldOf("enhanced_terrain_adaptation")
                             .forGetter(VersionAwareSinglePoolElement::moogs_structures_getAdaptationOverride),
                     StrictOptionalField.of(AdaptationArea.CODEC, "adaptation_area")
-                            .forGetter(VersionAwareSinglePoolElement::moogs_structures_getAdaptationArea)
+                            .forGetter(VersionAwareSinglePoolElement::moogs_structures_getAdaptationArea),
+                    StrictOptionalField.of(LiquidBelow.CODEC, "requires_liquid_below")
+                            .forGetter(VersionAwareSinglePoolElement::liquidBelow)
             //? if >=1.21.1 <26.4 {
-            ).apply(instance, (singleLocation, versionEntries, processors, projection, overrideLiquidSettings, adaptationOverride, adaptationArea) ->
+            ).apply(instance, (singleLocation, versionEntries, processors, projection, overrideLiquidSettings, adaptationOverride, adaptationArea, liquidBelow) ->
             //?}
             //? if >=26.4 {
-            /*).apply(instance, (singleLocation, versionEntries, processors, projection, overrideLiquidSettings, cornerConstraint, adaptationOverride, adaptationArea) ->
+            /*).apply(instance, (singleLocation, versionEntries, processors, projection, overrideLiquidSettings, cornerConstraint, adaptationOverride, adaptationArea, liquidBelow) ->
             *///?}
             //? if <1.21.1 {
-            /*).apply(instance, (singleLocation, versionEntries, processors, projection, adaptationOverride, adaptationArea) ->
+            /*).apply(instance, (singleLocation, versionEntries, processors, projection, adaptationOverride, adaptationArea, liquidBelow) ->
             *///?}
                     new VersionAwareSinglePoolElement(
                             singleLocation.orElse(null),
@@ -86,7 +88,8 @@ public class VersionAwareSinglePoolElement extends SinglePoolElement implements 
                             /*cornerConstraint,
                             *///?}
                             adaptationOverride,
-                            adaptationArea
+                            adaptationArea,
+                            liquidBelow
                     ))).flatXmap(VersionAwareSinglePoolElement::checkArea, VersionAwareSinglePoolElement::checkArea);
 
     //? if >=1.20.6 {
@@ -102,6 +105,7 @@ public class VersionAwareSinglePoolElement extends SinglePoolElement implements 
     private final String versionEntriesDescription;
     private final Optional<EnhancedTerrainAdaptation> adaptationOverride;
     private final Optional<AdaptationArea> adaptationArea;
+    private final Optional<LiquidBelow> liquidBelow;
 
     private VersionAwareSinglePoolElement(@Nullable ResourceLocation singleLocation,
                                           List<VersionEntry> versionEntries,
@@ -114,7 +118,8 @@ public class VersionAwareSinglePoolElement extends SinglePoolElement implements 
                                           /*Optional<net.minecraft.world.level.levelgen.structure.templatesystem.CornerConstraint> cornerConstraint,
                                           *///?}
                                           Optional<EnhancedTerrainAdaptation> adaptationOverride,
-                                          Optional<AdaptationArea> adaptationArea) {
+                                          Optional<AdaptationArea> adaptationArea,
+                                          Optional<LiquidBelow> liquidBelow) {
         super(Either.left(resolveTargetLocation(singleLocation, versionEntries)),
                 processors,
                 //? if >=1.21.1 <26.4 {
@@ -139,6 +144,7 @@ public class VersionAwareSinglePoolElement extends SinglePoolElement implements 
         this.versionEntriesDescription = describeVersionEntries(this.versionEntries);
         this.adaptationOverride = adaptationOverride;
         this.adaptationArea = adaptationArea;
+        this.liquidBelow = liquidBelow;
         logFallbackIfNeeded();
     }
 
@@ -229,6 +235,11 @@ public class VersionAwareSinglePoolElement extends SinglePoolElement implements 
     @Override
     public Optional<AdaptationArea> moogs_structures_getAdaptationArea() {
         return this.adaptationArea;
+    }
+
+    /** The liquid this piece has to be placed over, if any: checked by the assembler before the piece is placed. */
+    public Optional<LiquidBelow> liquidBelow() {
+        return this.liquidBelow;
     }
 
     // Block-attached entities need their anchor rewritten at placement time; attaching the

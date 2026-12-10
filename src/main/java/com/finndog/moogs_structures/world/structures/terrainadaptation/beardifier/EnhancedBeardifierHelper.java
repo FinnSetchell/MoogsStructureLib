@@ -137,7 +137,7 @@ public class EnhancedBeardifierHelper {
                         if (override != null) {
                             Optional<AdaptationArea> area = override.moogs_structures_getAdaptationArea();
                             if (area.isPresent()) {
-                                areas = area.get().worldColumns(poolElementPiece);
+                                areas = area.get().worldColumns(poolElementPiece, pieceAdaptation);
                             }
                         }
                         enhancedBeardifierRigidList.add(new EnhancedBeardifierRigid(
@@ -238,8 +238,17 @@ public class EnhancedBeardifierHelper {
             BoundingBox piece = rigid.pieceBoundingBox();
             int sideways = Math.max(1, adaptation.getHorizontalReach());
             int rows = Math.max(1, beardYReach(adaptation));
-            BoundingBox pieceBox = new BoundingBox(piece.minX() - sideways, Math.min(piece.minY(), beardMinY(piece, adaptation)) - rows, piece.minZ() - sideways,
-                    piece.maxX() + sideways, Math.max(piece.maxY(), beardMaxY(piece, adaptation)) + rows, piece.maxZ() + sideways);
+            int lowest = adaptation.beardMinY(piece);
+            int highest = adaptation.beardMaxY(piece);
+            // An adaptation area's rectangles can have rows of their own.
+            if (rigid.areas() != null) {
+                for (BoundingBox area : rigid.areas()) {
+                    lowest = Math.min(lowest, area.minY());
+                    highest = Math.max(highest, area.maxY());
+                }
+            }
+            BoundingBox pieceBox = new BoundingBox(piece.minX() - sideways, Math.min(piece.minY(), lowest) - rows, piece.minZ() - sideways,
+                    piece.maxX() + sideways, Math.max(piece.maxY(), highest) + rows, piece.maxZ() + sideways);
     *///?}
             //? if >=1.21.10 <1.21.11 {
             /*box = box == null ? pieceBox : box.encapsulate(pieceBox);
@@ -330,9 +339,10 @@ public class EnhancedBeardifierHelper {
 
     /**
      * One rigid piece's push on the density at a point. Positive buries, negative carves. The piece's
-     * box (or its adaptation area's columns) is moved by bottom_offset and grown by padding; a band,
-     * when set, replaces the box's y extent with rows counted from the piece floor. Kernel falloff
-     * still bleeds a few blocks past the edges for a natural blend.
+     * box is moved by bottom_offset and grown by padding; a band, when set, replaces the box's y extent
+     * with rows counted from the piece floor. With an adaptation area its columns, grown sideways by the
+     * padding, take the box's place, each with the rows {@link AdaptationArea#worldColumns} gave it, and
+     * the nearest one counts. Kernel falloff still bleeds a few blocks past the edges for a natural blend.
      */
     private static double rigidContribution(EnhancedBeardifierRigid rigid, int x, int y, int z) {
         BoundingBox box = rigid.pieceBoundingBox();
@@ -344,64 +354,54 @@ public class EnhancedBeardifierHelper {
                 && !bandOpt.get().pieceHeights().get().contains(box.getYSpan())) {
             return 0;
         }
-
-        int minY = beardMinY(box, adaptation);
-        int maxY = beardMaxY(box, adaptation);
-        int yDistance = Math.max(0, Math.max(minY - y, y - maxY));
-        // Out of the kernel's reach above or below: nothing to add, so skip the column search.
-        if (yDistance >= beardYReach(adaptation)) {
-            return 0;
-        }
+        int yReach = beardYReach(adaptation);
 
         // x/z padding is given in the piece's own frame, so it turns with the piece.
         Direction.Axis xPaddingDirection = rigid.rotation().rotate(Direction.EAST).getAxis();
         int xPadding = xPaddingDirection == Direction.Axis.X ? adaptation.getPadding().x() : adaptation.getPadding().z();
         int zPadding = xPaddingDirection == Direction.Axis.X ? adaptation.getPadding().z() : adaptation.getPadding().x();
 
-        int xDistance;
-        int zDistance;
         List<BoundingBox> areas = rigid.areas();
         if (areas == null) {
-            xDistance = Math.max(0, Math.max(box.minX() - xPadding - x, x - box.maxX() - xPadding));
-            zDistance = Math.max(0, Math.max(box.minZ() - zPadding - z, z - box.maxZ() - zPadding));
-        } else {
-            // Nearest column of the area. Taking the nearest rather than summing every rectangle keeps
-            // overlapping or touching rectangles from counting twice.
-            xDistance = Integer.MAX_VALUE;
-            zDistance = Integer.MAX_VALUE;
-            long best = Long.MAX_VALUE;
-            for (BoundingBox area : areas) {
-                int dx = Math.max(0, Math.max(area.minX() - xPadding - x, x - area.maxX() - xPadding));
-                int dz = Math.max(0, Math.max(area.minZ() - zPadding - z, z - area.maxZ() - zPadding));
-                long squared = (long) dx * dx + (long) dz * dz;
-                if (squared < best) {
-                    best = squared;
-                    xDistance = dx;
-                    zDistance = dz;
-                }
-            }
-            if (best == Long.MAX_VALUE) {
+            int minY = adaptation.beardMinY(box);
+            int yDistance = Math.max(0, Math.max(minY - y, y - adaptation.beardMaxY(box)));
+            // Out of the kernel's reach above or below: nothing to add, so skip the column search.
+            if (yDistance >= yReach) {
                 return 0;
             }
+            int xDistance = Math.max(0, Math.max(box.minX() - xPadding - x, x - box.maxX() - xPadding));
+            int zDistance = Math.max(0, Math.max(box.minZ() - zPadding - z, z - box.maxZ() - zPadding));
+            return adaptation.computeDensityFactor(xDistance, yDistance, zDistance, y - minY) * 0.8D;
         }
-        int yDistanceToPieceBottom = y - minY;
 
-        return adaptation.computeDensityFactor(xDistance, yDistance, zDistance, yDistanceToPieceBottom) * 0.8D;
-    }
-
-    /** The lowest row a rigid piece's beard is grown from: its floor moved by bottom_offset, less the bottom padding, or the band's bottom. */
-    private static int beardMinY(BoundingBox box, EnhancedTerrainAdaptation adaptation) {
-        int floor = box.minY() + (int) adaptation.getBottomOffset();
-        // The band overrides any top/bottom padding.
-        return adaptation.getBand().isPresent() ? floor + adaptation.getBand().get().bottom() : floor - adaptation.getPadding().bottom();
-    }
-
-    /** The highest row a rigid piece's beard is grown from: its top moved by bottom_offset, plus the top padding, or the band's top. */
-    private static int beardMaxY(BoundingBox box, EnhancedTerrainAdaptation adaptation) {
-        int bottomOffset = (int) adaptation.getBottomOffset();
-        return adaptation.getBand().isPresent()
-                ? box.minY() + bottomOffset + adaptation.getBand().get().top()
-                : box.maxY() + bottomOffset + adaptation.getPadding().top();
+        // The nearest part of the area, out of the kernel's reach above or below skipped. Taking the nearest rather than
+        // summing every rectangle keeps overlapping or touching rectangles from counting twice. While every rectangle has
+        // the piece's own rows, the nearest is the nearest sideways.
+        int xDistance = 0;
+        int yDistance = 0;
+        int zDistance = 0;
+        int yDistanceToBottom = 0;
+        long best = Long.MAX_VALUE;
+        for (BoundingBox area : areas) {
+            int dy = Math.max(0, Math.max(area.minY() - y, y - area.maxY()));
+            if (dy >= yReach) {
+                continue;
+            }
+            int dx = Math.max(0, Math.max(area.minX() - xPadding - x, x - area.maxX() - xPadding));
+            int dz = Math.max(0, Math.max(area.minZ() - zPadding - z, z - area.maxZ() - zPadding));
+            long squared = (long) dx * dx + (long) dy * dy + (long) dz * dz;
+            if (squared < best) {
+                best = squared;
+                xDistance = dx;
+                yDistance = dy;
+                zDistance = dz;
+                yDistanceToBottom = y - area.minY();
+            }
+        }
+        if (best == Long.MAX_VALUE) {
+            return 0;
+        }
+        return adaptation.computeDensityFactor(xDistance, yDistance, zDistance, yDistanceToBottom) * 0.8D;
     }
 
     /** How many rows above or below those rows the kernel still reaches. */

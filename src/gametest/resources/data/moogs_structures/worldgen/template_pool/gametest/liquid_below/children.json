@@ -1,0 +1,6 @@
+{
+  "fallback": "minecraft:empty",
+  "elements": [
+    {"weight":1,"element":{"element_type":"moogs_structures:versioned_single_pool_element","location":"moogs_structures:gametest/liquid_below/child","processors":"minecraft:empty","projection":"rigid","requires_liquid_below":{"fluid":"minecraft:lava","min_fraction":1,"depth":0}}}
+  ]
+}

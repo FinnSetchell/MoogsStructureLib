@@ -25,6 +25,7 @@ import net.minecraft.Util;
 /*import net.minecraft.util.Util;
 *///?}
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.core.QuartPos;
@@ -76,6 +77,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.function.BiPredicate;
 import java.util.function.Consumer;
+import org.jetbrains.annotations.Nullable;
 
 public class GenericJigsawStructure extends Structure implements EnhancedTerrainAdaptationStructure {
 
@@ -596,7 +598,8 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
                 //? if >=1.21.1 {
                 this.liquidSettings,
                 //?}
-                (structurePiecesBuilder, pieces) -> postLayoutAdjustments(structurePiecesBuilder, context, offsetY, blockpos, finalTopClipOff, finalBottomClipOff, pieces));
+                (structurePiecesBuilder, pieces) -> postLayoutAdjustments(structurePiecesBuilder, context, offsetY, blockpos, finalTopClipOff, finalBottomClipOff, pieces),
+                startBox -> this.layoutShift(offsetY, blockpos, startBox));
         return this.judgesLayout() ? stub.flatMap(found -> judgedLayout(context, found)) : stub;
     }
 
@@ -641,6 +644,22 @@ public class GenericJigsawStructure extends Structure implements EnhancedTerrain
      */
     protected boolean clipsPiecesWhileAssembling() {
         return true;
+    }
+
+    /**
+     * How far {@link #postLayoutAdjustments} will move every piece of a layout whose start piece is laid out in
+     * {@code startBox}, or null when that depends on the whole layout. It centres the start piece on {@code blockpos},
+     * and moves the structure up or down only when it is buried.
+     */
+    @Nullable
+    protected Vec3i layoutShift(int offsetY, BlockPos blockpos, BoundingBox startBox) {
+        return this.buryingType.isEmpty() ? centringShift(blockpos, startBox, 0) : null;
+    }
+
+    /** What {@link GeneralUtils#centerAllPieces} moves a layout by, with this move up or down. */
+    protected static Vec3i centringShift(BlockPos blockpos, BoundingBox startBox, int y) {
+        Vec3i centre = startBox.getCenter();
+        return new Vec3i(blockpos.getX() - centre.getX(), y, blockpos.getZ() - centre.getZ());
     }
 
     protected void postLayoutAdjustments(StructurePiecesBuilder structurePiecesBuilder, GenerationContext context, int offsetY, BlockPos blockpos, int topClipOff, int bottomClipOff, List<PoolElementStructurePiece> pieces) {

@@ -14,6 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.QuartPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.Registry;
 //?} else {
 /*import net.minecraft.core.*;
@@ -24,6 +25,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.block.JigsawBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -45,6 +47,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSetting
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.phys.AABB;
 import org.apache.commons.lang3.mutable.MutableObject;
+import org.jetbrains.annotations.Nullable;
 
 //? if <1.21.5 {
 import java.util.ArrayList;
@@ -59,7 +62,9 @@ import java.util.Set;
 //?} else {
 /*import java.util.*;
 *///?}
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 /**
  * Some changes were done to make it more usable by multiple structures.
@@ -73,6 +78,10 @@ public class PieceLimitedJigsawManager {
     // Record for entries
     public record Entry(PoolElementStructurePiece piece, MutableObject<BoxOctree> boxOctreeMutableObject, int topYLimit, int depth) { }
 
+    // Structures whose requires_liquid_below can't be judged, so they are only warned about once.
+    private static final Set<String> UNJUDGED_LIQUID_BELOW = ConcurrentHashMap.newKeySet();
+
+    /** As below, with the pieces ending up where they are laid out. */
     public static Optional<Structure.GenerationStub> assembleJigsawStructure(
             Structure.GenerationContext context,
             Holder<StructureTemplatePool> startPoolHolder,
@@ -90,6 +99,38 @@ public class PieceLimitedJigsawManager {
             LiquidSettings liquidSettings,
             //?}
             BiConsumer<StructurePiecesBuilder, List<PoolElementStructurePiece>> structureBoundsAdjuster
+    ) {
+        return assembleJigsawStructure(context, startPoolHolder, size, structureID, startPos, doBoundaryAdjustments, heightmapType,
+                maxY, minY, poolsThatIgnoreBounds, maxDistanceFromCenter, buryingType,
+                //? if >=1.21.1 {
+                liquidSettings,
+                //?}
+                structureBoundsAdjuster, startBox -> Vec3i.ZERO);
+    }
+
+    /**
+     * @param layoutShift given the start piece's box as laid out, how far {@code structureBoundsAdjuster} will move
+     *                    every piece, or null when that is only known once the whole structure is laid out. Pieces
+     *                    with {@code requires_liquid_below} are judged where they end up.
+     */
+    public static Optional<Structure.GenerationStub> assembleJigsawStructure(
+            Structure.GenerationContext context,
+            Holder<StructureTemplatePool> startPoolHolder,
+            int size,
+            ResourceLocation structureID,
+            BlockPos startPos,
+            boolean doBoundaryAdjustments,
+            Optional<Heightmap.Types> heightmapType,
+            int maxY,
+            int minY,
+            Set<ResourceLocation> poolsThatIgnoreBounds,
+            Optional<Integer> maxDistanceFromCenter,
+            Optional<GenericJigsawStructure.BURYING_TYPE> buryingType,
+            //? if >=1.21.1 {
+            LiquidSettings liquidSettings,
+            //?}
+            BiConsumer<StructurePiecesBuilder, List<PoolElementStructurePiece>> structureBoundsAdjuster,
+            Function<BoundingBox, Vec3i> layoutShift
     ) {
         // Get jigsaw pool registry
         //? if <1.21.2 {
@@ -263,6 +304,7 @@ public class PieceLimitedJigsawManager {
                             //?} else {
                             /*poolsThatIgnoreBounds);
                             *///?}
+                    assembler.layoutShift = layoutShift.apply(attemptStartPiece.getBoundingBox());
                     assembler.availablePieces.addLast(startPieceEntry);
 
                     while (!assembler.availablePieces.isEmpty()) {
@@ -384,6 +426,12 @@ public class PieceLimitedJigsawManager {
         private final int maxY;
         private final int minY;
         private final Set<ResourceLocation> poolsThatIgnoreBounds;
+        private final ResourceLocation structureID;
+        /** How far the pieces move after they are laid out, or null when that isn't known yet. See {@link #liquidBelowHolds}. */
+        @Nullable
+        public Vec3i layoutShift = Vec3i.ZERO;
+        /** The terrain columns read for requires_liquid_below, by x and z, as the same columns are read for every try. */
+        private final Map<Long, NoiseColumn> terrainColumns = new HashMap<>();
         //? if >=1.21.1 {
         private final LiquidSettings liquidSettings;
 
@@ -429,6 +477,7 @@ public class PieceLimitedJigsawManager {
             this.requiredPieces = requiredPieces == null ? new HashMap<>() : new HashMap<>(requiredPieces);
             this.maximumPieceCounts = new HashMap<>(StructurePieceCountsManager.STRUCTURE_PIECE_COUNTS_MANAGER.getMaximumCountForPieces(structureID));
             this.poolsThatIgnoreBounds = poolsThatIgnoreBounds;
+            this.structureID = structureID;
             //? if >=1.21.1 {
             this.liquidSettings = liquidSettings;
             //?}
@@ -672,6 +721,26 @@ public class PieceLimitedJigsawManager {
                 );
                 *///?}
             }
+        }
+
+        /**
+         * Whether a piece in {@code box}, as laid out, has the liquid the rule asks for under it where it ends up. When
+         * the structure only finds its height after the layout, it can't be judged: the piece is let through, and a
+         * warning names the structure once.
+         */
+        private boolean liquidBelowHolds(LiquidBelow rule, BoundingBox box) {
+            Vec3i shift = this.layoutShift;
+            if (shift == null) {
+                if (UNJUDGED_LIQUID_BELOW.add(String.valueOf(this.structureID))) {
+                    MoogsStructuresCommon.LOGGER.warn("Moog's Structure Lib: {} has pieces with requires_liquid_below, but it finds its height after its pieces are laid out"
+                            + " (a land search, burying_type or hanging from a ceiling), so the rule can't be judged there and those pieces are placed anyway."
+                            + " It works in structures at a fixed height.", this.structureID);
+                }
+                return true;
+            }
+            return rule.holds(box.moved(shift.getX(), shift.getY(), shift.getZ()), (x, z) -> this.terrainColumns.computeIfAbsent(
+                    ((long) x << 32) | (z & 0xFFFFFFFFL),
+                    key -> this.context.chunkGenerator().getBaseColumn(x, z, this.context.heightAccessor(), this.context.randomState())));
         }
 
         /**
@@ -1001,6 +1070,12 @@ public class PieceLimitedJigsawManager {
 
                             // Prevent pieces from spawning above max Y or below min Y
                             if (adjustedCandidateBoundingBox.maxY() > this.maxY || adjustedCandidateBoundingBox.minY() < this.minY) {
+                                continue;
+                            }
+
+                            // A piece that has to stand over a liquid is refused like one that doesn't fit.
+                            if (candidatePiece instanceof VersionAwareSinglePoolElement versioned && versioned.liquidBelow().isPresent()
+                                    && !this.liquidBelowHolds(versioned.liquidBelow().get(), adjustedCandidateBoundingBox)) {
                                 continue;
                             }
 

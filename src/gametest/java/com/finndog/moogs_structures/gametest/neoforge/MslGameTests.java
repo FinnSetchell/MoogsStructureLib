@@ -18,6 +18,7 @@ import com.finndog.moogs_structures.world.structures.GenericJigsawStructure;
 import com.finndog.moogs_structures.world.structures.GenericNetherJigsawStructure;
 import com.finndog.moogs_structures.MoogsStructuresCommon;
 import com.finndog.moogs_structures.world.structures.placements.AdvancedRandomSpread;
+import com.finndog.moogs_structures.world.structures.pieces.LiquidBelow;
 import com.finndog.moogs_structures.world.structures.pieces.VersionAwareSinglePoolElement;
 import com.finndog.moogs_structures.world.structures.terrainadaptation.AdaptationArea;
 import com.finndog.moogs_structures.world.structures.terrainadaptation.EnhancedTerrainAdaptation;
@@ -252,6 +253,9 @@ public class MslGameTests {
         //?}
         tests.put("mostly_floorless_piece_left_out", MslGameTests::mostlyFloorlessPieceLeftOut);
         tests.put("adaptation_area_shapes_only_its_columns", MslGameTests::adaptationAreaShapesOnlyItsColumns);
+        tests.put("adaptation_area_rows_follow_a_slope", MslGameTests::adaptationAreaRowsFollowASlope);
+        tests.put("liquid_below_values", MslGameTests::liquidBelowValues);
+        tests.put("liquid_below_picks_pieces", MslGameTests::liquidBelowPicksPieces);
         tests.put("stronghold_rings_follow_the_preset", MslGameTests::strongholdRingsFollowThePreset);
         tests.put("settings_file_survives_a_failed_write", MslGameTests::settingsFileSurvivesAFailedWrite);
         return tests;
@@ -328,6 +332,9 @@ public class MslGameTests {
         refused(helper, StructurePoolElement.CODEC, element("rigid", "{\"footprint\":{\"margin\":17}}"), "outside of range [0:16]", wrong);
         accepted(helper, StructurePoolElement.CODEC, element("rigid", "{\"columns\":[{\"x\":[0,2],\"z\":[0,2]}],\"outside_follows_ground\":true}"), wrong);
         accepted(helper, StructurePoolElement.CODEC, element("rigid", "{\"footprint\":{\"layers\":2,\"margin\":1}}"), wrong);
+        refused(helper, StructurePoolElement.CODEC, element("rigid", "{\"columns\":[{\"x\":[0,2],\"z\":[0,2],\"y\":[9,3]}]}"), "min <= max", wrong);
+        refused(helper, StructurePoolElement.CODEC, element("rigid", "{\"columns\":[{\"x\":[0,2],\"z\":[0,2],\"y\":[3]}]}"), "min <= max", wrong);
+        accepted(helper, StructurePoolElement.CODEC, element("rigid", "{\"columns\":[{\"x\":[0,2],\"z\":[0,2],\"y\":[-2,20]},{\"x\":[3,5],\"z\":[0,2]}]}"), wrong);
         finish(helper, wrong);
     }
 
@@ -1784,6 +1791,109 @@ public class MslGameTests {
     }
 
     /**
+     * requires_liquid_below on a versioned element: fluid is a liquid (any when left out), min_fraction 0 to 1, depth 0
+     * to 64. Over a 5x5 piece at y 30, a lava lake from y 20 to 27 is in reach from depth 3 (row 27), not depth 2, and
+     * only counts as lava, not water. With the lake under the west two of the five columns of samples, the share is 0.4.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void liquidBelowValues(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        String at = "\"location\":\"moogs_structures:msl_arena\",\"requires_liquid_below\":";
+        refused(helper, StructurePoolElement.CODEC, versioned(at + "{\"min_fraction\":1.5}"), "outside of range", wrong);
+        refused(helper, StructurePoolElement.CODEC, versioned(at + "{\"depth\":-1}"), "outside of range [0:64]", wrong);
+        refused(helper, StructurePoolElement.CODEC, versioned(at + "{\"depth\":65}"), "outside of range [0:64]", wrong);
+        refused(helper, StructurePoolElement.CODEC, versioned(at + "{\"fluid\":\"minecraft:empty\"}"), "not minecraft:empty", wrong);
+        refused(helper, StructurePoolElement.CODEC, versioned(at + "{\"fluid\":\"minecraft:not_a_fluid\"}"), "", wrong);
+        refused(helper, StructurePoolElement.CODEC, versioned(at + "\"lava\""), "", wrong);
+        accepted(helper, StructurePoolElement.CODEC, versioned(at + "{}"), wrong);
+        accepted(helper, StructurePoolElement.CODEC, versioned(at + "{\"fluid\":\"minecraft:lava\",\"min_fraction\":0.6,\"depth\":3}"), wrong);
+        StructurePoolElement plain = decode(helper, StructurePoolElement.CODEC, versioned(at + "{}"));
+        if (!(plain instanceof VersionAwareSinglePoolElement versioned) || !versioned.liquidBelow().equals(Optional.of(new LiquidBelow(Optional.empty(), 0.5, 1)))) {
+            wrong.add("{} didn't load as any liquid, half the columns, one row down: " + plain);
+        }
+
+        ChunkPos chunk = new ChunkPos(100, 100);
+        int cx = chunk.getMinBlockX();
+        int cz = chunk.getMinBlockZ();
+        ChunkGenerator lake = netherTerrain(helper, (x, y, z) -> y < 20, (x, y, z) -> y >= 20 && y <= 27);
+        ChunkGenerator westLake = netherTerrain(helper, (x, y, z) -> y < 20, (x, y, z) -> x <= cx - 1 && y >= 20 && y <= 27);
+        BoundingBox box = new BoundingBox(cx - 2, 30, cz - 2, cx + 2, 32, cz + 2);
+        RandomState random = helper.getLevel().getChunkSource().randomState();
+        Map<String, Double> shares = new LinkedHashMap<>();
+        shares.put("lava,2,lake", 0.0);
+        shares.put("lava,3,lake", 1.0);
+        shares.put("any,3,lake", 1.0);
+        shares.put("water,3,lake", 0.0);
+        shares.put("lava,3,west", 0.4);
+        for (Map.Entry<String, Double> share : shares.entrySet()) {
+            String[] parts = share.getKey().split(",");
+            Optional<net.minecraft.world.level.material.Fluid> fluid = switch (parts[0]) {
+                case "lava" -> Optional.of(net.minecraft.world.level.material.Fluids.LAVA);
+                case "water" -> Optional.of(net.minecraft.world.level.material.Fluids.WATER);
+                default -> Optional.empty();
+            };
+            ChunkGenerator terrain = parts[2].equals("lake") ? lake : westLake;
+            double got = new LiquidBelow(fluid, 0.5, Integer.parseInt(parts[1])).share(box, (x, z) -> terrain.getBaseColumn(x, z, helper.getLevel(), random));
+            if (got != share.getValue()) {
+                wrong.add(parts[0] + " to depth " + parts[1] + " over the " + parts[2] + " read " + got + ", not " + share.getValue());
+            }
+        }
+        LiquidBelow most = new LiquidBelow(Optional.empty(), 0.41, 3);
+        LiquidBelow some = new LiquidBelow(Optional.empty(), 0.4, 3);
+        LiquidBelow.Columns west = (x, z) -> westLake.getBaseColumn(x, z, helper.getLevel(), random);
+        if (most.holds(box, west) || !some.holds(box, west)) {
+            wrong.add("a share of 0.4 held for min_fraction 0.41 (" + most.holds(box, west) + ") or not for 0.4 (" + some.holds(box, west) + ")");
+        }
+        finish(helper, wrong);
+    }
+
+    /**
+     * A piece with requires_liquid_below is laid out only where it ends up over that liquid, and otherwise the assembler
+     * goes on as for a piece that doesn't fit. A 3x1x3 start at a fixed height of 30, with a jigsaw to a pool holding
+     * one piece that needs lava in its own lowest row (depth 0). The Nether type lays the structure out one row lower
+     * and raises it after, so the piece is judged at row 30, where it ends up: with lava there it is placed beside the
+     * start, with rock there it isn't. A structure that finds its height after the layout can't judge it, and places it.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void liquidBelowPicksPieces(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        String dir = "gametest/liquid_below/";
+        String link = "moogs_structures:" + dir + "link";
+        buildPiece(helper, dir + "start", new Vec3i(3, 1, 3),
+                new TestJigsaw(new BlockPos(2, 0, 1), FrontAndTop.EAST_UP, "minecraft:empty", link, "moogs_structures:" + dir + "children"));
+        buildPiece(helper, dir + "child", new Vec3i(3, 1, 3),
+                new TestJigsaw(new BlockPos(0, 0, 1), FrontAndTop.WEST_UP, link, "minecraft:empty", "minecraft:empty"));
+        ChunkGenerator lavaRow = netherTerrain(helper, (x, y, z) -> y <= 29, (x, y, z) -> y == 30);
+        ChunkGenerator rock = netherTerrain(helper, (x, y, z) -> y <= 30);
+        String fixed = "\"land_search_direction\":\"FIXED_HEIGHT\",\"start_height\":{\"absolute\":30}";
+        expectLiquidBelowPieces(helper, lavaRow, dir, fixed, 2, "at a fixed height with lava in row 30", wrong);
+        expectLiquidBelowPieces(helper, rock, dir, fixed, 1, "at a fixed height with rock in row 30", wrong);
+        expectLiquidBelowPieces(helper, rock, dir, "\"land_search_direction\":\"HIGHEST_LAND\",\"start_height\":{\"absolute\":0}", 2, "found on land after the layout", wrong);
+        finish(helper, wrong);
+    }
+
+    private static void expectLiquidBelowPieces(GameTestHelper helper, ChunkGenerator terrain, String dir, String placement, int want, String what, List<String> wrong) {
+        String json = "{\"type\":\"moogs_structures:moogs_structures_generic_nether_jigsaw_structure\",\"start_pool\":{\"fallback\":\"minecraft:empty\",\"elements\":[{\"weight\":1,\"element\":"
+                + "{\"element_type\":\"minecraft:single_pool_element\",\"location\":\"moogs_structures:" + dir + "start\",\"processors\":\"minecraft:empty\",\"projection\":\"rigid\"}}]},"
+                + "\"size\":1,\"biomes\":\"#minecraft:is_nether\",\"step\":\"surface_structures\",\"spawn_overrides\":{}," + placement + "}";
+        Optional<Structure.GenerationStub> stub = decode(helper, json).findValidGenerationPoint(context(helper, terrain, new ChunkPos(100, 100)));
+        if (stub.isEmpty()) {
+            wrong.add(what + ": didn't spawn");
+            return;
+        }
+        List<StructurePiece> pieces = stub.get().getPiecesBuilder().build().pieces();
+        if (pieces.size() != want) {
+            wrong.add(what + ": " + pieces.size() + " pieces, not " + want);
+        } else if (want == 2 && placement.contains("FIXED_HEIGHT") && pieces.get(1).getBoundingBox().minY() != 30) {
+            wrong.add(what + ": the piece needing lava ended up at y " + pieces.get(1).getBoundingBox().minY() + ", not 30");
+        }
+    }
+
+    /**
      * valid_biome_radius_check reads the biomes at the ground's height under the start piece, whose middle MSL puts
      * on the start chunk's corner, on every version. Biomes here change with height (desert from y 120 up), the
      * ground is 13 blocks lower under a pond than on dry land, and start_height 64 sits on top of the ground. With
@@ -2883,6 +2993,14 @@ public class MslGameTests {
      * ground shaping adds two rows under the start piece: under its middle column, then under its corner.
      */
     private static double[] buriedUnder(GameTestHelper helper, String json, String what, List<String> wrong) {
+        return beardAt(helper, json, what, wrong, new BlockPos(10, -2, 10), new BlockPos(0, -2, 0));
+    }
+
+    /**
+     * Lays this one-piece structure out in the arena's chunk and lets the chunk hold its start just long enough to read
+     * what the ground shaping adds at these spots, given in the piece's template coordinates (turned with the piece).
+     */
+    private static double[] beardAt(GameTestHelper helper, String json, String what, List<String> wrong, BlockPos... spots) {
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(BlockPos.ZERO);
         ChunkPos chunk = new ChunkPos(origin.getX() >> 4, origin.getZ() >> 4);
@@ -2890,11 +3008,10 @@ public class MslGameTests {
         if (start == null) {
             return null;
         }
-        if (start.getPieces().size() != 1) {
+        if (start.getPieces().size() != 1 || !(start.getPieces().get(0) instanceof PoolElementStructurePiece piece)) {
             wrong.add(what + ": " + start.getPieces().size() + " pieces laid out, not 1");
             return null;
         }
-        BoundingBox box = start.getPieces().get(0).getBoundingBox();
         int[] xz = xz(chunk);
         ChunkAccess holder = level.getChunk(xz[0], xz[1]);
         Map<Structure, StructureStart> starts = new HashMap<>(holder.getAllStarts());
@@ -2907,12 +3024,68 @@ public class MslGameTests {
             /*holder.addReferenceForStructure(start.getStructure(), chunk.pack());
             *///?}
             Beardifier beard = Beardifier.forStructuresInChunk(level.structureManager(), chunk);
-            int y = box.minY() - 2;
-            return new double[]{density(beard, box.minX() + 10, y, box.minZ() + 10), density(beard, box.minX(), y, box.minZ())};
+            double[] densities = new double[spots.length];
+            for (int i = 0; i < spots.length; i++) {
+                BlockPos at = StructureTemplate.transform(spots[i], Mirror.NONE, piece.getRotation(), BlockPos.ZERO).offset(piece.getPosition());
+                densities[i] = density(beard, at.getX(), at.getY(), at.getZ());
+            }
+            return densities;
         } finally {
             holder.setAllStarts(starts);
             holder.setAllReferences(references);
         }
+    }
+
+    /**
+     * An adaptation_area rectangle with rows of its own ("y") is shaped from those rows only, like a band of its own, so
+     * a ramp can be carved in steps. A 20x16x3 piece that carves above it with a kernel of 12 (reaching 6 rows), its
+     * area two halves: rows 0 to 3 over the low half and 0 to 15 over the high half. Ten rows up, over the low half and
+     * 6 columns from the high half, nothing is carved; over the high half it is. Without rows, both halves are carved
+     * there. Rows from the floor to the top of the piece, and no rows, carve as the piece's box does.
+     */
+    //? if <1.21.5 {
+    @GameTest(templateNamespace = "moogs_structures", template = ARENA)
+    //?}
+    public static void adaptationAreaRowsFollowASlope(GameTestHelper helper) {
+        List<String> wrong = new ArrayList<>();
+        String path = "gametest/adaptation_area/ramp";
+        buildPiece(helper, path, new Vec3i(20, 16, 3));
+        String adaptation = "\"enhanced_terrain_adaptation\":{\"kernel_size\":12,\"kernel_distance\":6,\"top\":\"carve\",\"bottom\":\"none\"}";
+        String location = "\"location\":\"moogs_structures:" + path + "\"";
+        BlockPos low = new BlockPos(4, 10, 1);
+        BlockPos high = new BlockPos(15, 10, 1);
+        double[] stepped = beardAt(helper, genericStartingWith(versioned(location + ",\"adaptation_area\":{\"columns\":["
+                + "{\"x\":[0,9],\"z\":[0,2],\"y\":[0,3]},{\"x\":[10,19],\"z\":[0,2],\"y\":[0,15]}]}"), adaptation), "stepped", wrong, low, high);
+        double[] flat = beardAt(helper, genericStartingWith(versioned(location + ",\"adaptation_area\":{\"columns\":["
+                + "{\"x\":[0,9],\"z\":[0,2]},{\"x\":[10,19],\"z\":[0,2]}]}"), adaptation), "without rows", wrong, low, high);
+        if (stepped != null && flat != null) {
+            if (stepped[0] != 0) {
+                wrong.add("carved ten rows up over the low step, whose rows end at 3: " + stepped[0]);
+            }
+            if (!(stepped[1] < 0)) {
+                wrong.add("not carved ten rows up over the high step, whose rows reach 15: " + stepped[1]);
+            }
+            if (!(flat[0] < 0) || !(flat[1] < 0)) {
+                wrong.add("without rows, not carved ten rows up over both halves: " + Arrays.toString(flat));
+            }
+        }
+
+        // The whole piece as one rectangle, with and without its own rows, against no area: the same ground everywhere.
+        BlockPos[] spots = {new BlockPos(4, 10, 1), new BlockPos(15, 18, 1), new BlockPos(-3, 17, 4), new BlockPos(22, 5, -2), new BlockPos(9, -2, 1)};
+        double[] box = beardAt(helper, genericStartingWith(versioned(location), adaptation), "no area", wrong, spots);
+        double[] whole = beardAt(helper, genericStartingWith(versioned(location + ",\"adaptation_area\":{\"columns\":[{\"x\":[0,19],\"z\":[0,2]}]}"),
+                adaptation), "one rectangle", wrong, spots);
+        double[] wholeRows = beardAt(helper, genericStartingWith(versioned(location + ",\"adaptation_area\":{\"columns\":[{\"x\":[0,19],\"z\":[0,2],\"y\":[0,15]}]}"),
+                adaptation), "one rectangle with the piece's rows", wrong, spots);
+        if (box != null && whole != null && wholeRows != null) {
+            if (!Arrays.equals(box, whole)) {
+                wrong.add("one rectangle over the whole piece shapes " + Arrays.toString(whole) + ", the piece's box " + Arrays.toString(box));
+            }
+            if (!Arrays.equals(box, wholeRows)) {
+                wrong.add("one rectangle with rows 0 to 15 shapes " + Arrays.toString(wholeRows) + ", the piece's box " + Arrays.toString(box));
+            }
+        }
+        finish(helper, wrong);
     }
 
     private static double density(Beardifier beard, int x, int y, int z) {

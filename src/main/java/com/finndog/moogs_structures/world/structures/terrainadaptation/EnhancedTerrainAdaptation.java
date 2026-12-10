@@ -12,6 +12,7 @@ import net.minecraft.Util;
 import net.minecraft.util.ExtraCodecs;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -117,6 +118,24 @@ public class EnhancedTerrainAdaptation {
         return this.getKernelRadius() + Math.max(0, Math.max(this.padding.x(), this.padding.z()));
     }
     public int getKernelDistance() { return this.kernelDistance; }
+
+    /** A rigid piece's floor, moved by bottom_offset: row 0 of a band, or of an adaptation area rectangle's own rows. */
+    public int floorY(BoundingBox box) {
+        return box.minY() + (int) this.bottomOffset;
+    }
+
+    /** The lowest row a rigid piece's beard is grown from: its floor moved by bottom_offset, less the bottom padding, or the band's bottom. */
+    public int beardMinY(BoundingBox box) {
+        // The band overrides any top/bottom padding.
+        return this.band.isPresent() ? floorY(box) + this.band.get().bottom() : floorY(box) - this.padding.bottom();
+    }
+
+    /** The highest row a rigid piece's beard is grown from: its top moved by bottom_offset, plus the top padding, or the band's top. */
+    public int beardMaxY(BoundingBox box) {
+        return this.band.isPresent()
+                ? floorY(box) + this.band.get().top()
+                : box.maxY() + (int) this.bottomOffset + this.padding.top();
+    }
     public float[] getKernel() { return this.kernel; }
     public Optional<Band> getBand() { return this.band; }
 

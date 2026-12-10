@@ -22,6 +22,7 @@ import net.minecraft.Util;
 /*import net.minecraft.util.Util;
 *///?}
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.StringRepresentable;
@@ -47,6 +48,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import org.jetbrains.annotations.Nullable;
 
 //? if <1.20.6 {
 /*import com.finndog.moogs_structures.world.structures.terrainadaptation.EnhancedTerrainAdaptation;
@@ -328,6 +330,19 @@ public class GenericNetherJigsawStructure extends GenericJigsawStructure {
         // ledge_offset_y and start_height move the structure up, as for the land searches: here, into the rock.
         return GeneralUtils.getCeilingTop(context.chunkGenerator(), context.randomState(), context.heightAccessor(), startPieceBox,
                 this.ledgeOffsetY.orElse(0) + offsetY, bottomClipOff, topClipOff, this.cannotSpawnInLiquid);
+    }
+
+    /**
+     * Only a structure at a fixed height knows where its pieces end up before they are laid out: its start piece's base
+     * goes to start_height plus ledge_offset_y. Being kept under the roof or in y_allowance afterwards isn't foreseen.
+     */
+    @Override
+    @Nullable
+    protected Vec3i layoutShift(int offsetY, BlockPos blockpos, BoundingBox startBox) {
+        if (this.searchDirection != LAND_SEARCH_DIRECTION.FIXED_HEIGHT) {
+            return null;
+        }
+        return centringShift(blockpos, startBox, offsetY + this.ledgeOffsetY.orElse(0) - startBox.minY());
     }
 
     @Override

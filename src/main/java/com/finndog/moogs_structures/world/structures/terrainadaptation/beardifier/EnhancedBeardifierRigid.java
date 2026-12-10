@@ -9,7 +9,8 @@ import java.util.List;
 
 /**
  * Equivalent to vanilla's Beardifier.Rigid, but carrying an {@link EnhancedTerrainAdaptation}.
- * {@code areas}, when set, limits the shaping to those columns (world space) instead of the whole box.
+ * {@code areas}, when set, limits the shaping to those columns (world space) instead of the whole box, each
+ * with the rows its beard grows from.
  */
 public record EnhancedBeardifierRigid(BoundingBox pieceBoundingBox,
                                       EnhancedTerrainAdaptation pieceTerrainAdaptation,

@@ -31,8 +31,9 @@ import java.util.Optional;
  * The columns of a rigid piece that MSL's enhanced terrain adaptation works around, set on the pool
  * element as {@code adaptation_area}. Without one, the adaptation shapes the ground around the piece's
  * whole bounding box; with one, only around these columns, so ground decoration outside them (a
- * flower ring, a tree's canopy) is left alone. The height still comes from the piece and its
- * adaptation settings (box, padding, band).
+ * flower ring, a tree's canopy) is left alone. The height comes from the piece and its adaptation
+ * settings (box, padding, band), unless a rectangle gives its own rows ({@code y}), which then work
+ * like a band of its own: a ramp can be carved in steps that follow its slope.
  *
  * <p>The columns are either listed ({@code columns}, in template coordinates, as seen from the
  * structure block that saved the piece) or found from the template's own blocks ({@code footprint}:
@@ -114,11 +115,13 @@ public final class AdaptationArea {
     }
 
     /**
-     * The area's columns where this piece sits in the world, each with the piece's own y extent and
-     * cut to the piece's box. Null when the columns can't be read, so the caller falls back to the box.
+     * The area's columns where this piece sits in the world, cut to the piece's box, each with the rows
+     * {@code adaptation} grows the beard from there: a rectangle's own {@code y} counted from the piece
+     * floor moved by bottom_offset, otherwise the piece's rows. Null when the columns can't be read, so
+     * the caller falls back to the box.
      */
     @Nullable
-    public List<BoundingBox> worldColumns(PoolElementStructurePiece piece) {
+    public List<BoundingBox> worldColumns(PoolElementStructurePiece piece, EnhancedTerrainAdaptation adaptation) {
         if (!(piece.getElement() instanceof SinglePoolElement element)) {
             return null;
         }
@@ -136,24 +139,36 @@ public final class AdaptationArea {
             int minZ = Math.max(box.minZ(), Math.min(a.getZ(), b.getZ()));
             int maxZ = Math.min(box.maxZ(), Math.max(a.getZ(), b.getZ()));
             if (minX <= maxX && minZ <= maxZ) {
-                world.add(new BoundingBox(minX, box.minY(), minZ, maxX, box.maxY(), maxZ));
+                int minY = rect.rows().isPresent() ? adaptation.floorY(box) + rect.rows().get().bottom() : adaptation.beardMinY(box);
+                int maxY = rect.rows().isPresent() ? adaptation.floorY(box) + rect.rows().get().top() : adaptation.beardMaxY(box);
+                world.add(new BoundingBox(minX, minY, minZ, maxX, maxY, maxZ));
             }
         }
         return world;
     }
 
-    /** A rectangle of template columns, both ends included. JSON: {"x": [min, max], "z": [min, max]}. */
-    public record ColumnRect(int minX, int maxX, int minZ, int maxZ) {
+    /**
+     * A rectangle of template columns, both ends included, and optionally the rows the beard grows from
+     * over them, counted from the piece floor (0) like a band. JSON: {"x": [min, max], "z": [min, max]},
+     * with "y": [bottom, top] for its own rows.
+     */
+    public record ColumnRect(int minX, int maxX, int minZ, int maxZ, Optional<Rows> rows) {
         private static final Codec<int[]> RANGE = Codec.INT.listOf().comapFlatMap(
                 list -> list.size() == 2 && list.get(0) <= list.get(1)
                         ? DataResult.success(new int[]{list.get(0), list.get(1)})
-                        : DataResult.error(() -> "a column range is [min, max] with min <= max, got " + list),
+                        : DataResult.error(() -> "a range is [min, max] with min <= max, got " + list),
                 range -> List.of(range[0], range[1]));
 
         public static final Codec<ColumnRect> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 RANGE.fieldOf("x").forGetter(r -> new int[]{r.minX, r.maxX}),
-                RANGE.fieldOf("z").forGetter(r -> new int[]{r.minZ, r.maxZ})
-        ).apply(instance, (x, z) -> new ColumnRect(x[0], x[1], z[0], z[1])));
+                RANGE.fieldOf("z").forGetter(r -> new int[]{r.minZ, r.maxZ}),
+                StrictOptionalField.of(RANGE, "y").forGetter(r -> r.rows.map(rows -> new int[]{rows.bottom(), rows.top()}))
+        ).apply(instance, (x, z, y) -> new ColumnRect(x[0], x[1], z[0], z[1], y.map(range -> new Rows(range[0], range[1])))));
+
+        /** A rectangle that takes its rows from the piece. */
+        public ColumnRect(int minX, int maxX, int minZ, int maxZ) {
+            this(minX, maxX, minZ, maxZ, Optional.empty());
+        }
 
         public boolean contains(int x, int z) {
             return x >= this.minX && x <= this.maxX && z >= this.minZ && z <= this.maxZ;
@@ -168,6 +183,9 @@ public final class AdaptationArea {
             return false;
         }
     }
+
+    /** Rows of a piece, counted from its floor (0), both ends included. */
+    public record Rows(int bottom, int top) {}
 
     /**
      * The columns whose lowest {@code layers} layers (counted from the template's lowest block) hold a
