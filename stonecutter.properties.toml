@@ -425,6 +425,14 @@ deps.fabric_api = "0.169.3+26.4"
 deps.cloth_config = "26.4.162"
 deps.modmenu = "21.0.0-beta.1"
 
+[forge."26.4"]
+mod.mc_build = "26.4"
+mod.mc_compat = "[26.4,26.4]"
+deps.forge = "67.0.0"
+deps.forge_range = "[67,)"
+deps.cloth_config = "26.4.162"
+deps.cloth_config_loader = "neoforge"
+
 [neoforge."26.4"]
 mod.mc_build = "26.4"
 mod.mc_compat = "[26.4,26.4]"

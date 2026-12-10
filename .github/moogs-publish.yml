@@ -64,6 +64,7 @@ targets:
       - { mc: "26.1.2", from: "26.1", java: 25 }
       - { mc: "26.2", java: 25 }
       - { mc: "26.3", java: 25 }
+      - { mc: "26.4", java: 25 }
   - branch: main
     tagLabel: neoforge
     loaders: [neoforge]
