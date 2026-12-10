@@ -2,6 +2,13 @@
 
 ---
 
+## [Unreleased]
+
+### Added
+- Mods can now keep parts of a structure to spots over lava or water, and clear the ground along a ramp in steps instead of one big block
+
+---
+
 ## [4.1.1] - 2026-12-09
 
 ### Added
