@@ -427,7 +427,7 @@ deps.modmenu = "21.0.0-beta.1"
 
 [forge."26.4"]
 mod.mc_build = "26.4"
-mod.mc_compat = "[26.4,26.4]"
+mod.mc_compat = "[26.4,26.4.1]"
 deps.forge = "67.0.0"
 deps.forge_range = "[67,)"
 deps.cloth_config = "26.4.162"
@@ -435,7 +435,7 @@ deps.cloth_config_loader = "neoforge"
 
 [neoforge."26.4"]
 mod.mc_build = "26.4"
-mod.mc_compat = "[26.4,26.4]"
+mod.mc_compat = "[26.4,26.4.1]"
 mod.neo_icon_key = "iconFile"
 deps.neoforge = "26.4.0.0-beta"
 deps.neoforge_min = "26.4.0.0-beta"
