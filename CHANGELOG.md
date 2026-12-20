@@ -2,6 +2,13 @@
 
 ---
 
+## [4.1.2] - 2026-12-20
+
+### Added
+- Now works on Minecraft 26.4.1 with Forge and NeoForge
+
+---
+
 ## [4.1.1] - 2026-12-09
 
 ### Added
