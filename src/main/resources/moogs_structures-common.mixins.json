@@ -30,6 +30,7 @@
         "structures.StructureTemplateLiquidSettingsMixin",
         "structures.StructureTemplateRailRotationMixin",
         "structures.StructureTemplateManagerAccessor",
+        "structures.StructureTemplateManagerMixin",
         "structures.TemplateAccessor",
         "structures.WorldCarverGuardMixin",
         "terrainadaptation.BeardifierAccessor",

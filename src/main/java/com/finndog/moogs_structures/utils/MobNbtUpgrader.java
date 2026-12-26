@@ -99,7 +99,8 @@ public final class MobNbtUpgrader {
         CompoundTag structure = new CompoundTag();
         structure.put("entities", entities);
         try {
-            CompoundTag upgraded = DataFixTypes.STRUCTURE.updateToCurrentVersion(DataFixers.getDataFixer(), structure, from.dataVersion());
+            CompoundTag upgraded = TemplateLoadThreads.call(() ->
+                    DataFixTypes.STRUCTURE.updateToCurrentVersion(DataFixers.getDataFixer(), structure, from.dataVersion()));
             if (upgraded.get("entities") instanceof ListTag list && !list.isEmpty()
                     && list.get(0) instanceof CompoundTag upgradedHolder && upgradedHolder.get("nbt") instanceof CompoundTag upgradedMob) {
                 return upgradedMob;
