@@ -2,6 +2,13 @@
 
 ---
 
+## [4.1.3] - <release date>
+
+### Fixed
+- The world no longer sometimes freezes while it's being created or while you explore new areas
+
+---
+
 ## [4.1.2] - 2026-12-20
 
 ### Added
